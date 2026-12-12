@@ -47,10 +47,12 @@ EFFECTS = {
 
 class AccessoriesController(object):
 
-    def __init__(self, client, pan_center=90, pan_range=45):
+    def __init__(self, client, pan_center=90, pan_range=45, pan_invert=True):
         self._client = client
         self.pan_center = int(pan_center)
         self.pan_range = max(0, int(pan_range))
+        # физический канал 2 крутит камеру против знака offset — инвертируем
+        self.pan_invert = bool(pan_invert)
         self._pan_offset = 0.0
         self._pan_lock = threading.Lock()
 
@@ -72,12 +74,19 @@ class AccessoriesController(object):
         """Поворот камеры: offset — смещение в градусах от положения «прямо»."""
         offset = _clamp(offset, -self.pan_range, self.pan_range)
         with self._pan_lock:
-            angle = self.pan_center + offset
+            angle = self._angle_for(offset)
             # сначала команда на железо: если rosbridge недоступен, состояние
             # не должно сделать вид, что камера уже повернулась
             self._publish_gimbal(PAN_SERVO_ID, angle)
             self._pan_offset = offset
         log.info('камера: поворот %+.0f° (angle=%.0f°)', offset, angle)
+        # После рестарта backend драйвер может переподписаться на /PWMServo
+        # позже первого сообщения. Повторяем команду, но только если она
+        # всё ещё актуальна (иначе быстрые движения ползунка откатывались бы).
+        for delay in (0.3, 1.0, 2.0):
+            timer = threading.Timer(delay, self._retry_pan, args=(angle, offset))
+            timer.daemon = True
+            timer.start()
         return self.pan_state()
 
     def pan_state(self):
@@ -85,11 +94,24 @@ class AccessoriesController(object):
             offset = self._pan_offset
         return {
             'offset': round(offset, 1),
-            'angle': round(self.pan_center + offset, 1),
+            'angle': round(self._angle_for(offset), 1),
             'center': self.pan_center,
             'min': -self.pan_range,
             'max': self.pan_range,
         }
+
+    def _retry_pan(self, angle, offset):
+        with self._pan_lock:
+            if self._pan_offset != offset:
+                return
+        try:
+            self._publish_gimbal(PAN_SERVO_ID, angle)
+        except RuntimeError:
+            pass
+
+    def _angle_for(self, offset):
+        direction = -1 if self.pan_invert else 1
+        return self.pan_center + direction * offset
 
     def _publish_gimbal(self, servo_id, angle):
         # latch: драйвер, переподключившийся к rosbridge после рестарта backend,

@@ -23,6 +23,7 @@ accessories = AccessoriesController(
     client,
     pan_center=settings.camera_pan_center,
     pan_range=settings.camera_pan_range,
+    pan_invert=settings.camera_pan_invert,
 )
 
 

@@ -34,6 +34,9 @@ class Settings(object):
         # Диапазон ±CAMERA_PAN_RANGE; при механических ограничениях сузить.
         self.camera_pan_center = int(_env("CAMERA_PAN_CENTER", "90"))
         self.camera_pan_range = int(_env("CAMERA_PAN_RANGE", "45"))
+        # На этом роботе канал 2 крутит камеру в сторону, противоположную
+        # знаку offset. CAMERA_PAN_INVERT=0 вернёт прямое направление.
+        self.camera_pan_invert = _env("CAMERA_PAN_INVERT", "1") not in ("0", "false", "False", "")
 
 
 settings = Settings()
