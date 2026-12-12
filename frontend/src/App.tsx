@@ -13,10 +13,33 @@ export default function App() {
   const [state, setState] = useState<RobotSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  const [stale, setStale] = useState(false)
 
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
+
+  // следим, не выкатили ли новую сборку: у открытой страницы остаётся старый JS,
+  // из-за этого кажется, что «приложение не реагирует»
+  useEffect(() => {
+    let alive = true
+    async function check() {
+      try {
+        const res = await fetch('/api/version', { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (alive && data.build && data.build !== __BUILD_ID__) setStale(true)
+      } catch {
+        /* backend недоступен — индикатор связи покажет отдельно */
+      }
+    }
+    check()
+    const timer = window.setInterval(check, 20000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -96,6 +119,13 @@ export default function App() {
         {error && <span className="muted error-inline">{error}</span>}
         </div>
       </header>
+
+      {stale && (
+        <div className="stale-banner">
+          Загружена устаревшая версия интерфейса — команды могут не срабатывать.
+          <button onClick={() => window.location.reload()}>Обновить</button>
+        </div>
+      )}
 
       <section className="video-row">
         <CameraPanel />

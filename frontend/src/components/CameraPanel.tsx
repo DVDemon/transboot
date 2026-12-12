@@ -1,44 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import VideoSurface from './VideoSurface'
 
 type Tab = 'rgb' | 'depth'
 
 /**
- * Плеер с двумя вкладками и управлением поворотом камеры рядом с картинкой.
+ * Плеер с двумя вкладками.
  *
- * У камеры этой платформы есть только поворот (в URDF один шарнир astra_joint
- * с осью Z) — наклона нет, поэтому второго ползунка здесь нет.
+ * Мотора поворота камеры здесь больше нет и он отключён в backend
+ * (CAMERA_PAN_ENABLED = false): на этом роботе камера физически задевает
+ * лидар, сервопривод упирался и грелся. Камеру выставляют руками.
  */
 export default function CameraPanel() {
   const [tab, setTab] = useState<Tab>('rgb')
   const [state, setState] = useState('подключение…')
-  const [pan, setPan] = useState(90)
-  const [panSent, setPanSent] = useState(90)
-  const [error, setError] = useState<string | null>(null)
-  const debounceRef = useRef<number | null>(null)
-
-  const sendPan = useCallback(async (value: number) => {
-    try {
-      const res = await fetch('/api/cmd/gimbal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pan: value }),
-      })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      setPanSent(value)
-      setError(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    }
-  }, [])
-
-  // команда уходит через 250 мс после последнего движения ползунка:
-  // pointerup ненадёжен — отпускание мыши вне элемента не доставляется
-  function onPanChange(value: number) {
-    setPan(value)
-    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current)
-    debounceRef.current = window.setTimeout(() => void sendPan(value), 250)
-  }
 
   // при переключении вкладки: гасим второй пайплайн на роботе и сбрасываем состояние
   useEffect(() => {
@@ -80,24 +54,9 @@ export default function CameraPanel() {
         </div>
       )}
 
-      <div className="pan-control">
-        <div className="joint-head">
-          <span>Поворот камеры</span>
-          <span className="joint-value">{pan}°</span>
-        </div>
-        <input
-          type="range"
-          min={60}
-          max={120}
-          value={pan}
-          onChange={(e) => onPanChange(Number(e.target.value))}
-        />
-        <div className="stream-hint">
-          камера поворачивается только по горизонтали; отправлено {panSent}°
-        </div>
+      <div className="stream-hint">
+        мотор поворота камеры отключён — она выставлена вручную (задевала лидар)
       </div>
-
-      {error && <div className="stream-error">{error}</div>}
     </div>
   )
 }

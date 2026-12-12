@@ -689,3 +689,28 @@ input[type='range'] {
   font-size: 10px;
   font-family: inherit;
 }
+
+.stale-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--amber);
+  background: var(--surface);
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-sm);
+}
+
+.stale-banner button {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}

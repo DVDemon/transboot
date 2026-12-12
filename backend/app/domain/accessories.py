@@ -16,9 +16,16 @@ log = logging.getLogger(__name__)
 GIMBAL_TOPIC = '/PWMServo'
 GIMBAL_TOPIC_TYPE = 'transbot_msgs/PWMServo'
 
-# Драйвер сам клампит pan в 60…120 (для Orbbec) и tilt в 140, но проверим и мы
+# Драйвер сам клампит pan в 60…120 (для Orbbec) и tilt в 140, но проверим и мы.
+# ВАЖНО: на этом роботе камера физически задевает лидар за пределами узкого
+# сектора — сервопривод упирается и жужжит, поэтому рабочий диапазон сужен.
 GIMBAL_LIMITS = {1: (0, 180), 2: (0, 140)}
-GIMBAL_ASTRA_PAN = (60, 120)
+GIMBAL_ASTRA_PAN = (82, 98)
+
+# Мотор поворота камеры ОТКЛЮЧЁН: камера физически задевает лидар и упирается,
+# сервопривод жужжит и греется. Камеру выставляют руками, команды pan не уходят
+# на железо вообще (чтобы не было борьбы с оператором).
+CAMERA_PAN_ENABLED = False
 
 EFFECTS = {
     0: 'выключено',
@@ -43,6 +50,8 @@ class AccessoriesController(object):
         """Поворот/наклон камеры. Меняются только переданные оси."""
         applied = {}
         if pan is not None:
+            if not CAMERA_PAN_ENABLED:
+                raise ValueError('мотор камеры отключён — выставьте камеру вручную')
             pan = _clamp(pan, *GIMBAL_LIMITS[1])
             if self._astra:
                 pan = _clamp(pan, *GIMBAL_ASTRA_PAN)

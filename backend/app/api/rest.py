@@ -1,5 +1,6 @@
 """REST API: состояние, телеметрия и команды управления."""
 
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -47,6 +48,19 @@ class BuzzerRequest(BaseModel):
 
 class MediaActiveRequest(BaseModel):
     stream: str
+
+
+_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+
+
+@router.get("/version")
+def get_version():
+    """Идентификатор собранного фронтенда — чтобы UI замечал, что устарел."""
+    try:
+        build = (_DIST / "build-id.txt").read_text().strip()
+    except OSError:
+        build = None
+    return {"build": build}
 
 
 @router.get("/health")
@@ -141,7 +155,7 @@ def cmd_gimbal(req: GimbalRequest, _=Depends(deps.require_token)):
     try:
         return deps.accessories.gimbal(req.pan, req.tilt)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
