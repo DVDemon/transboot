@@ -69,6 +69,18 @@ source /opt/ros/melodic/setup.bash
 catkin_make install
 ```
 
+## Автозапуск
+
+| Что | Где | Как включить |
+|---|---|---|
+| rosbridge, extra-слой, backend, firewall | systemd (`enabled`) | `sudo systemctl enable --now rosbridge transbot-extra transbot-backend transbot-firewall` |
+| Пульт в браузере на экране робота | `~/.config/autostart/transbot-ui.desktop` | `./deploy/install-autostart.sh` |
+| Ярлык на рабочем столе | `~/Desktop/transbot-ui.desktop` | он же |
+
+Проверено: после перезагрузки робота весь стек поднимается сам, окно пульта открывается
+после логина в графическую сессию. Chromium запускается с `--disable-gpu` — с аппаратным GL
+на Jetson он падает (`Can't initialize nvrm channel`).
+
 ## Порты
 
 | Порт | Что | Доступ |

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Transbot UI
+Comment=Открыть пульт управления роботом
+Exec=/home/jetson/src/deploy/open-ui.sh
+Icon=chromium-browser
+Terminal=false
+Categories=Utility;

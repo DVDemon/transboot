@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Transbot UI
+Comment=Пульт управления роботом Transbot
+Exec=/home/jetson/src/deploy/open-ui.sh
+Terminal=false
+X-GNOME-Autostart-enabled=true
