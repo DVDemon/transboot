@@ -73,13 +73,19 @@ function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame) {
 
   ctx.clearRect(0, 0, SIZE, SIZE)
 
+  // цвета берём из CSS-переменных, чтобы canvas следовал теме
+  const vars = getComputedStyle(document.documentElement)
+  const colorGrid = vars.getPropertyValue('--grid').trim() || '#232b35'
+  const colorScan = vars.getPropertyValue('--scan').trim() || '#4fc3f7'
+  const colorRobot = vars.getPropertyValue('--ok').trim() || '#3fb950'
+
   // адаптивный масштаб: вписываем самый дальний видимый объект
   const valid = scan.ranges.filter((v): v is number => v !== null && v > 0.1 && v < 20)
   const maxRange = Math.min(20, Math.max(2, Math.ceil(Math.max(1, ...valid))))
   const scale = (CENTER - 12) / maxRange
 
   // сетка дальности
-  ctx.strokeStyle = '#232b35'
+  ctx.strokeStyle = colorGrid
   ctx.lineWidth = 1
   const ringStep = maxRange <= 4 ? 1 : maxRange <= 10 ? 2 : 5
   for (let r = ringStep; r <= maxRange; r += ringStep) {
@@ -95,7 +101,7 @@ function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame) {
   ctx.stroke()
 
   // точки скана
-  ctx.fillStyle = '#4fc3f7'
+  ctx.fillStyle = colorScan
   const { angle_min, angle_increment, ranges } = scan
   for (let i = 0; i < ranges.length; i += 1) {
     const distance = ranges[i]
@@ -107,7 +113,7 @@ function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame) {
   }
 
   // робот
-  ctx.fillStyle = '#3fb950'
+  ctx.fillStyle = colorRobot
   ctx.beginPath()
   ctx.moveTo(CENTER + 8, CENTER)
   ctx.lineTo(CENTER - 6, CENTER - 6)
