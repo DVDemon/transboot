@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Drive from './components/Drive'
 import LidarView from './components/LidarView'
 import VideoStream from './components/VideoStream'
 import { api, formatVoltage, type RobotSnapshot } from './lib/api'
@@ -41,6 +42,14 @@ export default function App() {
           {state?.rosbridge_connected ? 'ROS подключён' : 'нет связи с ROS'}
         </span>
         {error && <span className="muted error-inline">· {error}</span>}
+        <button
+          className="stop-btn header-stop"
+          onClick={() => {
+            void fetch('/api/cmd/stop', { method: 'POST' })
+          }}
+        >
+          СТОП
+        </button>
       </header>
 
       <section className="video-row">
@@ -50,6 +59,7 @@ export default function App() {
 
       <section className="bottom-row">
         <LidarView />
+        <Drive />
 
         <div className="cards">
           <Card title="Питание" value={formatVoltage(state?.battery.voltage ?? null)} />

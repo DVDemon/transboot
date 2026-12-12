@@ -56,12 +56,19 @@ def _startup():
         log.warning("API_TOKEN не задан — авторизация выключена (только для отладки)")
     deps.wire_subscriptions()
     deps.client.start()
+    deps.motion.start()
     log.info("backend стартовал, rosbridge %s:%s",
              settings.rosbridge_host, settings.rosbridge_port)
 
 
 @app.on_event("shutdown")
 def _shutdown():
+    # при выключении backend робот не должен продолжать ехать
+    try:
+        deps.motion.stop('backend shutdown')
+    except Exception:  # noqa: BLE001
+        pass
+    deps.motion.stop_guard()
     deps.client.stop()
 
 

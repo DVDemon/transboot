@@ -5,6 +5,7 @@ import logging
 from fastapi import Header, HTTPException
 
 from app.config import settings
+from app.domain.motion import MotionController
 from app.domain.state import RobotState
 from app.ros.client import RosClient
 
@@ -12,6 +13,9 @@ log = logging.getLogger(__name__)
 
 client = RosClient(settings.rosbridge_host, settings.rosbridge_port)
 state = RobotState()
+motion = MotionController(client,
+                          max_linear=settings.max_linear,
+                          max_angular=settings.max_angular)
 
 
 def wire_subscriptions():
