@@ -11,6 +11,7 @@
 """
 
 import logging
+import threading
 import time
 
 log = logging.getLogger(__name__)
@@ -46,6 +47,8 @@ class ArmController(object):
         # иначе опрос UI (раз в секунду) наслаивает запросы и забивает rosbridge
         self._fail_until = 0.0
         self._last = []
+        self._seq = 0
+        self._seq_lock = threading.Lock()
 
     def validate(self, joint):
         joint_id = int(joint.get('id', 0))
@@ -71,9 +74,27 @@ class ArmController(object):
             {'id': j['id'], 'angle': j['angle'], 'run_time': j['run_time']}
             for j in validated
         ]}
+        with self._seq_lock:
+            self._seq += 1
+            seq = self._seq
         self._client.publish(ARM_TOPIC, ARM_TOPIC_TYPE, message)
+        # после рестарта backend драйвер может подключиться к /TargetAngle
+        # позже первого сообщения — повторяем, пока команда актуальна
+        for delay in (0.3, 1.0, 2.0):
+            timer = threading.Timer(delay, self._retry_apply, args=(message, seq))
+            timer.daemon = True
+            timer.start()
         log.info('рука: %s', validated)
         return validated
+
+    def _retry_apply(self, message, seq):
+        with self._seq_lock:
+            if seq != self._seq:
+                return
+        try:
+            self._client.publish(ARM_TOPIC, ARM_TOPIC_TYPE, message)
+        except RuntimeError:
+            pass
 
     def home(self):
         return self.apply(HOME_POSE)

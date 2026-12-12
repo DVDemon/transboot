@@ -35,6 +35,12 @@ def wire_subscriptions():
     # /imu/data намеренно не подписываем: в UI он не используется, а поток
     # 30 Гц через rosbridge заметно грузит CPU Jetson.
     client.subscribe("/scan", "sensor_msgs/LaserScan", state.on_scan)
+    # командные топики объявляем сразу: иначе драйвер и watchdog не могут
+    # подписаться, пока backend не отправит первую команду
+    client.advertise("/TargetAngle", "transbot_msgs/Arm")
+    client.advertise("/cmd_vel_web", "geometry_msgs/Twist")
+    client.advertise("/media/active", "std_msgs/String")
+    client.advertise("/PWMServo", "transbot_msgs/PWMServo", latch=True)
 
 
 def require_token(authorization: str = Header(default="")):

@@ -29,6 +29,7 @@ class RosClient(object):
         self._subs = []          # [(topic, msg_type, callback)]
         self._active = []        # активные Topic-объекты
         self._publishers = {}    # (topic, msg_type, latch) -> Topic
+        self._advertised = []    # [(topic, msg_type, latch)] — объявляем на каждом ready
         self._services = {}      # (name, srv_type) -> Service
         self._started = False
         self._ready_count = 0
@@ -85,6 +86,28 @@ class RosClient(object):
             ready = self.connected
         if ready:
             self._subscribe_one(topic, msg_type, callback)
+
+    def advertise(self, topic, msg_type, latch=False):
+        """Объявить топик заранее, не дожидаясь первой публикации.
+
+        Иначе подписчик (драйвер, watchdog) не может подключиться к rosbridge,
+        пока backend ни разу не отправил сообщение, и первая команда теряется.
+        """
+        item = (topic, msg_type, bool(latch))
+        with self._lock:
+            if item not in self._advertised:
+                self._advertised.append(item)
+            ready = self.connected
+        if ready:
+            self._advertise_one(topic, msg_type, bool(latch))
+
+    def _advertise_one(self, topic, msg_type, latch):
+        key = (topic, msg_type, bool(latch))
+        with self._lock:
+            if key in self._publishers:
+                return
+            pub = Topic(self._ros, topic, msg_type, latch=bool(latch))
+            self._publishers[key] = pub
 
     def publish(self, topic, msg_type, data, latch=False):
         """Публикация. RuntimeError, если моста нет — вызывающий решает, что делать.
@@ -155,6 +178,10 @@ class RosClient(object):
                  self._ready_count, len(subs))
         for topic, msg_type, callback in subs:
             self._subscribe_one(topic, msg_type, callback)
+        with self._lock:
+            advertised = list(self._advertised)
+        for topic, msg_type, latch in advertised:
+            self._advertise_one(topic, msg_type, latch)
 
     def _subscribe_one(self, topic, msg_type, callback):
         try:
