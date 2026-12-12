@@ -63,11 +63,77 @@ body {
 /* ---------- шапка ---------- */
 
 header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 10px;
   flex-wrap: wrap;
+  margin: -24px -20px 16px;
+  padding: 10px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--card-border);
+  box-shadow: 0 2px 8px #0a3d6208;
+}
+
+:root[data-theme='dark'] header {
+  box-shadow: 0 2px 10px #00000059;
+}
+
+.status-text {
+  white-space: nowrap;
+}
+
+/* мини-плашки телеметрии */
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.chip-stat .k {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.chip-stat .v {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chip-stat .v.low {
+  color: var(--red);
 }
 
 h1 {
@@ -244,7 +310,7 @@ h1 {
 
 .bottom-row {
   display: grid;
-  grid-template-columns: 340px 300px 1fr;
+  grid-template-columns: 340px 1fr;
   gap: 16px;
   align-items: start;
 }
@@ -262,6 +328,7 @@ h1 {
 .pad {
   position: relative;
   width: 100%;
+  max-width: 190px;
   aspect-ratio: 1;
   max-height: 190px;
   margin: 0 auto;
@@ -483,9 +550,6 @@ input[type='range'] {
   .bottom-row {
     grid-template-columns: 1fr 1fr;
   }
-  .cards {
-    grid-column: 1 / -1;
-  }
   .panel-row {
     grid-template-columns: 1fr;
   }
@@ -494,6 +558,26 @@ input[type='range'] {
 @media (max-width: 720px) {
   .app {
     padding: 14px 12px 32px;
+  }
+  header {
+    margin: -14px -12px 12px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .hide-mobile {
+    display: none;
+  }
+  .chip-stat {
+    padding: 3px 8px;
+  }
+  .chip-stat .v {
+    font-size: 12px;
+  }
+  .chip-stat .k {
+    font-size: 9px;
+  }
+  .status-text {
+    display: none;
   }
   h1 {
     font-size: 20px;

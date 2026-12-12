@@ -44,19 +44,46 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>Transbot</h1>
-        <span className={state?.rosbridge_connected ? 'dot ok' : 'dot bad'} />
-        <span className="muted">
-          {state?.rosbridge_connected ? 'ROS подключён' : 'нет связи с ROS'}
-        </span>
-        {error && <span className="muted error-inline">· {error}</span>}
-        <span className="spacer" />
+        <div className="head-left">
+          <h1>Transbot</h1>
+          <span className={state?.rosbridge_connected ? 'dot ok' : 'dot bad'} />
+          <span className="muted status-text">
+            {state?.rosbridge_connected ? 'ROS подключён' : 'нет связи'}
+          </span>
+        </div>
+
+        <div className="head-right">
+        <div className="stats">
+          <Stat
+            label="заряд"
+            value={
+              state?.battery.percent !== null && state?.battery.percent !== undefined
+                ? `${state.battery.percent}% · ${formatVoltage(state.battery.voltage)}`
+                : '—'
+            }
+            low={Boolean(state?.battery.low)}
+          />
+          <Stat label="скорость" value={state ? `${state.vel.linear.toFixed(2)} м/с` : '—'} />
+          <Stat label="поворот" value={state ? `${state.vel.angular.toFixed(2)} рад/с` : '—'} />
+          <Stat
+            label="поза"
+            value={state ? `x ${state.pose.x.toFixed(2)} · y ${state.pose.y.toFixed(2)}` : '—'}
+            hideMobile
+          />
+          <Stat label="лидар" value={state ? `${state.scan_hz.toFixed(1)} Гц` : '—'} />
+          <Stat
+            label="прошивка"
+            value={state?.edition ? state.edition.toFixed(2) : '—'}
+            hideMobile
+          />
+        </div>
+
         <button
           className="icon-btn"
           title="Переключить тему"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
         >
-          {theme === 'dark' ? '☀️ Светлая тема' : '🌙 Тёмная тема'}
+          {theme === 'dark' ? '☀️ Светлая' : '🌙 Тёмная'}
         </button>
         <button
           className="stop-btn header-stop"
@@ -66,6 +93,8 @@ export default function App() {
         >
           СТОП
         </button>
+        {error && <span className="muted error-inline">{error}</span>}
+        </div>
       </header>
 
       <section className="video-row">
@@ -76,29 +105,6 @@ export default function App() {
         <LidarView />
         <Drive />
 
-        <div className="cards">
-          <Card
-            title={state?.battery.estimate ? 'Заряд (оценка)' : 'Заряд'}
-            low={Boolean(state?.battery.low)}
-            value={
-              state?.battery.percent !== null && state?.battery.percent !== undefined
-                ? `${state.battery.percent}% · ${formatVoltage(state.battery.voltage)}`
-                : '—'
-            }
-          />
-          <Card title="Скорость" value={state ? `${state.vel.linear.toFixed(2)} м/с` : '—'} />
-          <Card title="Поворот" value={state ? `${state.vel.angular.toFixed(2)} рад/с` : '—'} />
-          <Card
-            title="Поза"
-            value={
-              state
-                ? `x ${state.pose.x.toFixed(2)} · y ${state.pose.y.toFixed(2)} · ψ ${state.pose.yaw.toFixed(2)}`
-                : '—'
-            }
-          />
-          <Card title="Лидар" value={state ? `${state.scan_hz.toFixed(1)} Гц` : '—'} />
-          <Card title="Прошивка" value={state?.edition ? state.edition.toFixed(2) : '—'} />
-        </div>
       </section>
 
       <section className="panel-row">
@@ -109,12 +115,21 @@ export default function App() {
   )
 }
 
-function Card({ title, value, low }: { title: string; value: string; low?: boolean }) {
+function Stat({
+  label,
+  value,
+  low,
+  hideMobile,
+}: {
+  label: string
+  value: string
+  low?: boolean
+  hideMobile?: boolean
+}) {
   return (
-    <div className="card">
-      <div className="card-title">{title}</div>
-      <div className={low ? 'card-value low' : 'card-value'}>{value}</div>
+    <div className={hideMobile ? 'chip-stat hide-mobile' : 'chip-stat'}>
+      <span className="k">{label}</span>
+      <span className={low ? 'v low' : 'v'}>{value}</span>
     </div>
   )
 }
-
