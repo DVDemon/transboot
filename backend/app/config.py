@@ -30,5 +30,10 @@ class Settings(object):
         self.max_linear = float(_env("MAX_LINEAR", "0.4"))
         self.max_angular = float(_env("MAX_ANGULAR", "2.0"))
 
+        # Камера: pan — смещение от «прямо» (центр 90°), а не абсолютный угол.
+        # Диапазон ±CAMERA_PAN_RANGE; при механических ограничениях сузить.
+        self.camera_pan_center = int(_env("CAMERA_PAN_CENTER", "90"))
+        self.camera_pan_range = int(_env("CAMERA_PAN_RANGE", "45"))
+
 
 settings = Settings()

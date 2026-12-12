@@ -7,25 +7,22 @@
   лента     — сервис /RGBLight (эффекты 0…6 + скорость)
   фара      — сервис /Headlight (0…100)
   зуммер    — сервис /Buzzer (0 = выкл, 1 = постоянно, >=10 = мс)
+
+Pan задаётся не абсолютным углом, а смещением от положения «прямо»:
+серво не отдаёт позицию, поэтому центром считаем 90°, а оператору
+показываем −45…+45°.
 """
 
 import logging
+import threading
 
 log = logging.getLogger(__name__)
 
 GIMBAL_TOPIC = '/PWMServo'
 GIMBAL_TOPIC_TYPE = 'transbot_msgs/PWMServo'
 
-# Драйвер сам клампит pan в 60…120 (для Orbbec) и tilt в 140, но проверим и мы.
-# ВАЖНО: на этом роботе камера физически задевает лидар за пределами узкого
-# сектора — сервопривод упирается и жужжит, поэтому рабочий диапазон сужен.
-GIMBAL_LIMITS = {1: (0, 180), 2: (0, 140)}
-GIMBAL_ASTRA_PAN = (82, 98)
-
-# Мотор поворота камеры ОТКЛЮЧЁН: камера физически задевает лидар и упирается,
-# сервопривод жужжит и греется. Камеру выставляют руками, команды pan не уходят
-# на железо вообще (чтобы не было борьбы с оператором).
-CAMERA_PAN_ENABLED = False
+# Tilt ограничен 140° (драйвер и механика). Pan считается относительно центра.
+GIMBAL_LIMITS = {2: (0, 140)}
 
 EFFECTS = {
     0: 'выключено',
@@ -40,30 +37,47 @@ EFFECTS = {
 
 class AccessoriesController(object):
 
-    def __init__(self, client, camera_is_astra=True):
+    def __init__(self, client, pan_center=90, pan_range=45):
         self._client = client
-        self._astra = bool(camera_is_astra)
+        self.pan_center = int(pan_center)
+        self.pan_range = max(0, int(pan_range))
+        self._pan_offset = 0.0
+        self._pan_lock = threading.Lock()
 
     # ----------------------------------------------------------- подвес
 
-    def gimbal(self, pan=None, tilt=None):
-        """Поворот/наклон камеры. Меняются только переданные оси."""
-        applied = {}
-        if pan is not None:
-            if not CAMERA_PAN_ENABLED:
-                raise ValueError('мотор камеры отключён — выставьте камеру вручную')
-            pan = _clamp(pan, *GIMBAL_LIMITS[1])
-            if self._astra:
-                pan = _clamp(pan, *GIMBAL_ASTRA_PAN)
-            self._publish_gimbal(1, pan)
-            applied['pan'] = pan
-        if tilt is not None:
-            tilt = _clamp(tilt, *GIMBAL_LIMITS[2])
-            self._publish_gimbal(2, tilt)
-            applied['tilt'] = tilt
-        if not applied:
-            raise ValueError('нужно передать pan и/или tilt')
-        return applied
+    def gimbal(self, tilt=None):
+        """Наклон камеры. Поворот камеры — отдельно, через camera_pan()."""
+        if tilt is None:
+            raise ValueError('нужно передать tilt')
+        tilt = _clamp(tilt, *GIMBAL_LIMITS[2])
+        self._publish_gimbal(2, tilt)
+        return {'tilt': tilt}
+
+    # ------------------------------------------------------- поворот камеры
+
+    def camera_pan(self, offset):
+        """Поворот камеры: offset — смещение в градусах от положения «прямо»."""
+        offset = _clamp(offset, -self.pan_range, self.pan_range)
+        with self._pan_lock:
+            angle = self.pan_center + offset
+            # сначала команда на железо: если rosbridge недоступен, состояние
+            # не должно сделать вид, что камера уже повернулась
+            self._publish_gimbal(1, angle)
+            self._pan_offset = offset
+        log.info('камера: поворот %+.0f° (angle=%.0f°)', offset, angle)
+        return self.pan_state()
+
+    def pan_state(self):
+        with self._pan_lock:
+            offset = self._pan_offset
+        return {
+            'offset': round(offset, 1),
+            'angle': round(self.pan_center + offset, 1),
+            'center': self.pan_center,
+            'min': -self.pan_range,
+            'max': self.pan_range,
+        }
 
     def _publish_gimbal(self, servo_id, angle):
         self._client.publish(GIMBAL_TOPIC, GIMBAL_TOPIC_TYPE,

@@ -29,8 +29,11 @@ class ArmRequest(BaseModel):
 
 
 class GimbalRequest(BaseModel):
-    pan: Optional[float] = None
     tilt: Optional[float] = None
+
+
+class PanRequest(BaseModel):
+    offset: float
 
 
 class LightRequest(BaseModel):
@@ -153,9 +156,28 @@ def cmd_arm_home(_=Depends(deps.require_token)):
 @router.post("/cmd/gimbal")
 def cmd_gimbal(req: GimbalRequest, _=Depends(deps.require_token)):
     try:
-        return deps.accessories.gimbal(req.pan, req.tilt)
+        return deps.accessories.gimbal(req.tilt)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+# ------------------------------------------------------------- камера
+
+@router.get("/camera/pan")
+def camera_pan_state(_=Depends(deps.require_token)):
+    """Текущее смещение камеры от положения «прямо» (−45…+45°)."""
+    return deps.accessories.pan_state()
+
+
+@router.post("/camera/pan")
+def camera_pan(req: PanRequest, _=Depends(deps.require_token)):
+    """Повернуть камеру на offset градусов от «прямо» (отрицательно — влево)."""
+    try:
+        return deps.accessories.camera_pan(req.offset)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 

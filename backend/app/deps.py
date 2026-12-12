@@ -19,7 +19,11 @@ motion = MotionController(client,
                           max_linear=settings.max_linear,
                           max_angular=settings.max_angular)
 arm = ArmController(client)
-accessories = AccessoriesController(client, camera_is_astra=True)
+accessories = AccessoriesController(
+    client,
+    pan_center=settings.camera_pan_center,
+    pan_range=settings.camera_pan_range,
+)
 
 
 def wire_subscriptions():

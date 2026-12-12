@@ -137,12 +137,13 @@ function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame, range: number) 
     ctx.fillRect(x - 1, y - 1, 2, 2)
   }
 
-  // робот
+  // робот: нос смотрит влево — так лидар ориентирован на корпусе
+  // (нулевой угол скана направлен назад, поэтому передняя точка карты слева)
   ctx.fillStyle = colorRobot
   ctx.beginPath()
-  ctx.moveTo(CENTER + 8, CENTER)
-  ctx.lineTo(CENTER - 6, CENTER - 6)
-  ctx.lineTo(CENTER - 6, CENTER + 6)
+  ctx.moveTo(CENTER - 8, CENTER)
+  ctx.lineTo(CENTER + 6, CENTER - 6)
+  ctx.lineTo(CENTER + 6, CENTER + 6)
   ctx.closePath()
   ctx.fill()
 }

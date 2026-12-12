@@ -1,0 +1,25 @@
+--- a/transbot_driver.py
++++ b/transbot_driver.py
+@@ -28,6 +28,11 @@
+         imu = rospy.get_param("imu", "/transbot/imu")
+         vel = rospy.get_param("vel", "/transbot/get_vel")
+         self.CameraDevice = rospy.get_param("CameraDevice", "astra")
++        # Пределы поворота камеры (pan). Раньше было 60...120; расширено до
++        # +-45 градусов от центра 90, чтобы UI мог поворачивать камеру на +-45.
++        # Меняется без правки кода: rosparam /transbot_node/pan_min, pan_max.
++        self.pan_min = int(rospy.get_param('~pan_min', 45))
++        self.pan_max = int(rospy.get_param('~pan_max', 135))
+         self.linear_max = rospy.get_param('~linear_speed_limit', 0.4)
+         self.linear_min = rospy.get_param('~linear_speed_limit', 0.0)
+         self.angular_max = rospy.get_param('~angular_speed_limit', 2.0)
+@@ -137,8 +142,8 @@
+         PWMServo_angle = int(msg.angle)
+         if self.CameraDevice == "astra":
+             if msg.id == 1:
+-                if PWMServo_angle <= 60: PWMServo_angle = 60
+-                elif PWMServo_angle >= 120: PWMServo_angle = 120
++                if PWMServo_angle <= self.pan_min: PWMServo_angle = self.pan_min
++                elif PWMServo_angle >= self.pan_max: PWMServo_angle = self.pan_max
+         if msg.id == 2:
+             if PWMServo_angle > 140: PWMServo_angle = 140
+         self.bot.set_pwm_servo(msg.id, PWMServo_angle)
