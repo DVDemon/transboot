@@ -45,7 +45,7 @@ export default function App() {
 
       <section className="video-row">
         <VideoStream stream="rgb" title="Камера (RGB)" />
-        <VideoStream stream="depth" title="Глубина" hint="0.3–3 м, синий — далеко, красный — близко" />
+        <VideoStream stream="depth" title="Глубина" hint="0.3–3 м: синий — близко, красный — далеко, чёрный — нет данных" />
       </section>
 
       <section className="bottom-row">
