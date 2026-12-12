@@ -3,7 +3,7 @@
 Все команды идут в штатный драйвер transbot_node — он единственный, кто
 держит UART платы управления (свой процесс лезть в порт не может).
 
-  подвес    — топик /PWMServo (id 1 = pan, id 2 = tilt)
+  подвес    — топик /PWMServo (на этом роботе id 2 = pan, id 1 не отвечает)
   лента     — сервис /RGBLight (эффекты 0…6 + скорость)
   фара      — сервис /Headlight (0…100)
   зуммер    — сервис /Buzzer (0 = выкл, 1 = постоянно, >=10 = мс)
@@ -11,6 +11,11 @@
 Pan задаётся не абсолютным углом, а смещением от положения «прямо»:
 серво не отдаёт позицию, поэтому центром считаем 90°, а оператору
 показываем −45…+45°.
+
+Важно: на этом экземпляре сервопривод поворота камеры подключён к
+каналу 2 (проверено прямой командой: id=2 двигает кадр по горизонтали,
+id=1 не двигает вообще). Штатный драйвер считает id 2 каналом tilt и
+клампит его в 140° — наш диапазон 45…135° проходит.
 """
 
 import logging
@@ -20,6 +25,11 @@ log = logging.getLogger(__name__)
 
 GIMBAL_TOPIC = '/PWMServo'
 GIMBAL_TOPIC_TYPE = 'transbot_msgs/PWMServo'
+
+# Каналы PWM-серво на этом роботе: 2 — поворот (pan), 1 — не отвечает.
+PAN_SERVO_ID = 2
+TILT_SERVO_ID = 1
+TILT_CONNECTED = False
 
 # Tilt ограничен 140° (драйвер и механика). Pan считается относительно центра.
 GIMBAL_LIMITS = {2: (0, 140)}
@@ -47,11 +57,13 @@ class AccessoriesController(object):
     # ----------------------------------------------------------- подвес
 
     def gimbal(self, tilt=None):
-        """Наклон камеры. Поворот камеры — отдельно, через camera_pan()."""
+        """Наклон камеры. На этом экземпляре канал tilt (id 1) не отвечает."""
         if tilt is None:
             raise ValueError('нужно передать tilt')
+        if not TILT_CONNECTED:
+            raise ValueError('наклон камеры (id 1) на этом роботе не подключён')
         tilt = _clamp(tilt, *GIMBAL_LIMITS[2])
-        self._publish_gimbal(2, tilt)
+        self._publish_gimbal(TILT_SERVO_ID, tilt)
         return {'tilt': tilt}
 
     # ------------------------------------------------------- поворот камеры
@@ -63,7 +75,7 @@ class AccessoriesController(object):
             angle = self.pan_center + offset
             # сначала команда на железо: если rosbridge недоступен, состояние
             # не должно сделать вид, что камера уже повернулась
-            self._publish_gimbal(1, angle)
+            self._publish_gimbal(PAN_SERVO_ID, angle)
             self._pan_offset = offset
         log.info('камера: поворот %+.0f° (angle=%.0f°)', offset, angle)
         return self.pan_state()

@@ -21,7 +21,7 @@
 * телеметрия: батарея, скорость, поза, состояние узлов;
 * движение: вперёд/назад, поворот, «мёртвая рука» (hold-to-move), аварийный стоп;
 * роборука: 3 степени подвижности + захват, чтение текущих углов;
-* подвес камеры: наклон (tilt) и поворот (pan) ±45° от положения «прямо»;
+* подвес камеры: поворот (pan) ±45° от положения «прямо»; канал tilt на этом экземпляре не подключён;
 * свет: RGB-лента, фара, зуммер.
 
 ### Фаза 2 — «Поведение»
@@ -227,15 +227,16 @@ backend/
 | `/edition` | `transbot_msgs/Edition` | ← ROS | версия прошивки |
 | `/imu/data` | `sensor_msgs/Imu` | ← ROS | после Madgwick |
 | `/TargetAngle` | `transbot_msgs/Arm` | → ROS | `Joint{id, angle, run_time}`; **`run_time=0` игнорируется драйвером** |
-| `/PWMServo` | `transbot_msgs/PWMServo` | → ROS | `id=1` pan, `id=2` tilt |
+| `/PWMServo` | `transbot_msgs/PWMServo` | → ROS | `id=2` pan (на этом роботе), `id=1` tilt не отвечает |
 | `/CurrentAngle` | `srv RobotArm` | сервис | чтение углов руки |
 | `/RGBLight` | `srv RGBLight` | сервис | `effect 0..6` (+ скорость) |
 | `/Headlight` | `srv Headlight` | сервис | `0..100` |
 | `/Buzzer` | `srv Buzzer` | сервис | `0` / `1` / мс |
 
 **Диапазоны, которые обязан проверять backend:** рука `7: 0…225`, `8: 30…270`, `9: 30…180`, `run_time 50…2000`;
-подвес: `tilt 0…140`, `pan` — **смещение −45…+45° от положения «прямо»** (центр 90°).
-Для pan вендорский кламп драйвера расширен с 60…120 до 45…135°, см. [../ops/camera-pan.md](../ops/camera-pan.md).
+`pan` — **смещение −45…+45° от положения «прямо»** (центр 90°). На этом экземпляре
+pan физически подключён к каналу **2**, канал `id 1` (tilt) не отвечает — см.
+[../ops/camera-pan.md](../ops/camera-pan.md).
 
 ### 6.2 REST API
 
@@ -247,7 +248,7 @@ backend/
 | POST | `/api/cmd/stop` | — | `{stopped: true}` |
 | POST | `/api/cmd/arm` | `{joints:[{id:7, angle:120, run_time:800}]}` | `{accepted, applied:[...]}` |
 | GET | `/api/arm/state` | — | `{joints:[{id, angle}]}` |
-| POST | `/api/cmd/gimbal` | `{tilt: 0..140}` | `{tilt}` |
+| POST | `/api/cmd/gimbal` | `{tilt: 0..140}` | `409` — канал tilt (id 1) не подключён |
 | GET | `/api/camera/pan` | — | `{offset, angle, center, min, max}` |
 | POST | `/api/camera/pan` | `{offset: -45..45}` (0 = «прямо», минус = влево) | `{offset, angle, center, min, max}` |
 | POST | `/api/cmd/light` | `{mode: "effect"\|"rgb", effect?: 0..6, rgb?: [r,g,b]}` | `{accepted}` |
@@ -471,13 +472,12 @@ Jetson Nano не тянет два потока 640×480@15 одновремен
 
 Pan-серво не отдаёт фактическую позицию, поэтому «прямо» — это центр 90°, а
 оператор задаёт смещение −45…+45°. Backend публикует абсолютный угол
-`90 + offset` в `/PWMServo` (id 1) и помнит последнее смещение; UI подтягивает
-его через `GET /api/camera/pan` при открытии, чтобы ползунок не сбрасывался.
+`90 + offset` в `/PWMServo` **id 2** (на этом экземпляре pan подключён к каналу 2;
+id 1 не двигает камеру) и помнит последнее смещение. UI подтягивает его через
+`GET /api/camera/pan` при открытии, чтобы ползунок не сбрасывался.
 
-Вендорский `transbot_driver.py` резал pan в 60…120° (для Astra). Кламп расширен
-до 45…135° и вынесен в приватные параметры `~pan_min` / `~pan_max`; изменение
-применяется после перезапуска ROS-стека. Диапазон можно сузить без правки кода:
-`CAMERA_PAN_RANGE` в окружении backend. Подробности и проверка — [../ops/camera-pan.md](../ops/camera-pan.md).
+Диапазон можно сузить без правки кода: `CAMERA_PAN_RANGE` в окружении backend.
+Подробности, диагностика каналов и проверка — [../ops/camera-pan.md](../ops/camera-pan.md).
 
 ### Порты медиа
 
@@ -570,7 +570,7 @@ transbot-backend.service   # uvicorn app.main:app --host 0.0.0.0 --port 8000
 | **M0** | ✅ выполнена | Node 16 (`/opt/node16`), каркас репозитория + git, `transbot_extra` (TF лидара/камеры, watchdog команд), rosbridge на localhost + iptables, backend на rosbridge с переподключением, SPA раздаётся backend’ом, 4 systemd-юнита. Журнал — [../ops/m0-setup.md](../ops/m0-setup.md) |
 | **M1** | ✅ выполнена | Видео RGB и глубины по WebRTC (MediaMTX + аппаратный H.264), canvas-лидар, телеметрия |
 | **M2** | ✅ выполнена | Управление движением: `/api/cmd/vel`, `/api/cmd/stop`, «мёртвая рука», лимиты, сторож в backend + watchdog в ROS |
-| **M3** | ✅ выполнена | Рука (3 серво, чтение `/CurrentAngle`), подвес (tilt + pan ±45° от «прямо»), эффекты RGB-ленты, фара, зуммер. Журнал — [../ops/m3.md](../ops/m3.md), поворот камеры — [../ops/camera-pan.md](../ops/camera-pan.md) |
+| **M3** | ✅ выполнена | Рука (3 серво, чтение `/CurrentAngle`), подвес (pan ±45° от «прямо» на канале 2; канал tilt не подключён), эффекты RGB-ленты, фара, зуммер. Журнал — [../ops/m3.md](../ops/m3.md), поворот камеры — [../ops/camera-pan.md](../ops/camera-pan.md) |
 | M4 | ⏳ следующая | Приёмка фазы 1, замеры задержек, логи, разбор нагрузки |
 | M5–M6 | ⏳ | фаза 2: перцепция и триггеры |
 
