@@ -16,17 +16,26 @@ interface Props {
   actual: Record<number, number>
 }
 
-const L1 = 60          // плечо, px
-const L2 = 54          // локоть, px
-const BASE_X = 96
+const L1 = 66          // плечо, px
+const L2 = 58          // локоть, px
+const BASE_X = 140
 const BASE_Y = 172
 const PEDESTAL = 16
+
+/**
+ * Поправка монтажа: кронштейн руки прикручен к передней планке под углом,
+ * поэтому «180° на сервоприводе» — это не строго вертикаль.
+ * Подобрано по фото робота: при плече 127° первое звено стоит ~20° от
+ * вертикали, при локте 80° второе уходит вниз-вперёд.
+ * Уточняется калибровкой (см. ops/arm-calibration.md).
+ */
+const MOUNT_OFFSET = -33
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 function jointsFor(a7: number, a8: number) {
   const pivot = { x: BASE_X, y: BASE_Y - PEDESTAL }
-  const t1 = rad(180 - a7)                 // плечо от вертикали
+  const t1 = rad(180 - a7 + MOUNT_OFFSET)  // плечо от вертикали
   const d1 = { x: Math.sin(t1), y: -Math.cos(t1) }
   const elbow = { x: pivot.x + L1 * d1.x, y: pivot.y + L1 * d1.y }
 
@@ -70,7 +79,7 @@ export default function ArmScheme({ target, actual }: Props) {
     <div className="arm-scheme-wrap">
     <svg className="arm-scheme" viewBox="0 0 280 190" role="img" aria-label="Схема руки">
       {/* земля и основание */}
-      <line x1="24" y1={BASE_Y} x2="168" y2={BASE_Y} className="scheme-ground" />
+      <line x1={BASE_X - 52} y1={BASE_Y} x2={BASE_X + 52} y2={BASE_Y} className="scheme-ground" />
       <rect x={BASE_X - 18} y={BASE_Y - 10} width="36" height="10" rx="3" className="scheme-base" />
       <line x1={BASE_X} y1={BASE_Y - 10} x2={BASE_X} y2={BASE_Y - PEDESTAL} className="scheme-link" />
 
