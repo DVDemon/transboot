@@ -1,0 +1,14 @@
+[Unit]
+Description=Transbot: redirect HTTP :80 -> backend :8000 (short URL)
+After=network-online.target transbot-backend.service
+Wants=network-online.target
+Requires=transbot-backend.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'iptables -t nat -C PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8000 2>/dev/null || iptables -t nat -A PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8000'
+ExecStop=/bin/bash -c 'iptables -t nat -D PREROUTING -p tcp --dport 80 -j REDIRECT --to-ports 8000 2>/dev/null || true'
+
+[Install]
+WantedBy=multi-user.target

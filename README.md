@@ -30,6 +30,21 @@ rosbridge слушает **только localhost**, наружу открыт �
 Причина — в Python 3 на этой машине не работают `tf2_ros` и `tf.transformations`
 (собраны под Python 2.7): см. D1 в архитектуре.
 
+## Как подключиться
+
+Приложение доступно с любой машины в той же сети:
+
+| Адрес | Когда |
+|---|---|
+| **http://192.168.1.93/** | основной, WiFi MTS (сейчас) |
+| http://transbot.local/ | то же по имени (mDNS), IP может меняться |
+| http://192.168.1.92/ | если подключён Ethernet-кабель |
+| http://<ip>:8000/ | напрямую, без редиректа с 80-го порта |
+
+Порт 80 прозрачно перенаправляется на 8000 (`transbot-web-redirect.service`), поэтому
+порт в адресе указывать не обязательно. Проверено с внешнего клиента: `200` на `/` и `/api/state`;
+rosbridge `:9090` снаружи закрыт.
+
 ## Быстрый старт
 
 Всё уже поднято как systemd-сервисы:
@@ -73,7 +88,7 @@ catkin_make install
 
 | Что | Где | Как включить |
 |---|---|---|
-| rosbridge, extra-слой, backend, firewall | systemd (`enabled`) | `sudo systemctl enable --now rosbridge transbot-extra transbot-backend transbot-firewall` |
+| rosbridge, extra-слой, backend, firewall, редирект 80→8000 | systemd (`enabled`) | `sudo systemctl enable --now rosbridge transbot-extra transbot-backend transbot-firewall transbot-web-redirect` |
 | Пульт в браузере на экране робота | `~/.config/autostart/transbot-ui.desktop` | `./deploy/install-autostart.sh` |
 | Ярлык на рабочем столе | `~/Desktop/transbot-ui.desktop` | он же |
 
@@ -92,6 +107,7 @@ rm ~/.config/autostart/transbot-ui.desktop   # ярлык на рабочем с
 
 | Порт | Что | Доступ |
 |---|---|---|
+| **80** | редирект на 8000 (короткий адрес) | LAN |
 | 8000 | backend + SPA | LAN |
 | 8080 | `web_video_server` (MJPEG) | LAN |
 | 6500 | штатное Flask-приложение Yahboom | LAN |
