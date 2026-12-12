@@ -120,10 +120,18 @@ class RosClient(object):
 
         service.call(request, _ok, _err)
         if not done.wait(timeout):
+            # не кэшируем «мёртвый» Service: если сервис ещё не был готов
+            # на старте, следующий вызов должен создать объект заново
+            self._drop_service(name, srv_type)
             raise RuntimeError("таймаут вызова сервиса %s" % name)
         if "error" in result:
+            self._drop_service(name, srv_type)
             raise RuntimeError("сервис %s: %s" % (name, result["error"]))
         return result.get("value")
+
+    def _drop_service(self, name, srv_type):
+        with self._lock:
+            self._services.pop((name, srv_type), None)
 
     # --------------------------------------------------------- внутреннее
 

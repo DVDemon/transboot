@@ -11,6 +11,7 @@
 """
 
 import logging
+import time
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,9 @@ class ArmController(object):
 
     def __init__(self, client):
         self._client = client
+        # после таймаута /CurrentAngle не дёргаем сервис несколько секунд:
+        # иначе опрос UI (раз в секунду) наслаивает запросы и забивает rosbridge
+        self._fail_until = 0.0
 
     def validate(self, joint):
         joint_id = int(joint.get('id', 0))
@@ -75,7 +79,13 @@ class ArmController(object):
 
     def read(self):
         """Фактические углы через /CurrentAngle."""
-        response = self._client.call(ARM_SERVICE, ARM_SERVICE_TYPE, {'apply': ''})
+        if time.time() < self._fail_until:
+            raise RuntimeError('чтение углов руки временно недоступно')
+        try:
+            response = self._client.call(ARM_SERVICE, ARM_SERVICE_TYPE, {'apply': ''})
+        except RuntimeError:
+            self._fail_until = time.time() + 5.0
+            raise
         result = []
         for joint in (response or {}).get('RobotArm', {}).get('joint', []) or []:
             result.append({
