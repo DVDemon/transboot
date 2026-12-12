@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from app import deps
@@ -45,6 +45,10 @@ class BuzzerRequest(BaseModel):
     ms: int = 200
 
 
+class MediaActiveRequest(BaseModel):
+    stream: str
+
+
 @router.get("/health")
 def health(_=Depends(deps.require_token)):
     snap = deps.state.snapshot()
@@ -70,7 +74,8 @@ def get_state(_=Depends(deps.require_token)):
 
 @router.get("/scan")
 def get_scan(_=Depends(deps.require_token)):
-    return deps.state.scan_frame()
+    # готовый JSON, сериализованный в момент прихода кадра
+    return Response(content=deps.state.scan_json, media_type="application/json")
 
 
 @router.get("/motion")
@@ -165,3 +170,15 @@ def cmd_buzzer(req: BuzzerRequest, _=Depends(deps.require_token)):
         return deps.accessories.buzzer(req.ms)
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/media/active")
+def media_active(req: MediaActiveRequest, _=Depends(deps.require_token)):
+    """Какой поток кодировать: второй пайплайн гасится, экономим CPU."""
+    if req.stream not in ("rgb", "depth"):
+        raise HTTPException(status_code=400, detail="stream должен быть rgb или depth")
+    try:
+        deps.client.publish("/media/active", "std_msgs/String", {"data": req.stream})
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return {"active": req.stream}

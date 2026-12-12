@@ -1,0 +1,13 @@
+[Unit]
+Description=Transbot: stop unused vendor nodes (patrol, opencv demos)
+After=network-online.target transbot-backend.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /home/jetson/src/deploy/trim-vendor.sh
+TimeoutStartSec=360
+
+[Install]
+WantedBy=multi-user.target

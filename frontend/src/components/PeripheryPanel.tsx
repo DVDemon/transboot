@@ -11,8 +11,6 @@ const EFFECTS = [
 ]
 
 export default function PeripheryPanel() {
-  const [pan, setPan] = useState(90)
-  const [tilt, setTilt] = useState(80)
   const [effect, setEffect] = useState(0)
   const [speed, setSpeed] = useState(5)
   const [headlight, setHeadlight] = useState(0)
@@ -35,39 +33,7 @@ export default function PeripheryPanel() {
   return (
     <div className="panel">
       <div className="stream-head">
-        <span>Подвес и свет</span>
-      </div>
-
-      <div className="joint">
-        <div className="joint-head">
-          <span>Поворот камеры</span>
-          <span className="joint-value">{pan}°</span>
-        </div>
-        <input
-          type="range"
-          min={60}
-          max={120}
-          value={pan}
-          onChange={(e) => setPan(Number(e.target.value))}
-          onPointerUp={() => void call('/api/cmd/gimbal', { pan })}
-          onKeyUp={() => void call('/api/cmd/gimbal', { pan })}
-        />
-      </div>
-
-      <div className="joint">
-        <div className="joint-head">
-          <span>Наклон камеры</span>
-          <span className="joint-value">{tilt}°</span>
-        </div>
-        <input
-          type="range"
-          min={0}
-          max={140}
-          value={tilt}
-          onChange={(e) => setTilt(Number(e.target.value))}
-          onPointerUp={() => void call('/api/cmd/gimbal', { tilt })}
-          onKeyUp={() => void call('/api/cmd/gimbal', { tilt })}
-        />
+        <span>Свет и звук</span>
       </div>
 
       <div className="subhead">RGB-лента</div>

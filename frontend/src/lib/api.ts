@@ -1,6 +1,11 @@
 export interface RobotSnapshot {
   ts: number
-  battery: { voltage: number | null }
+  battery: {
+    voltage: number | null
+    percent: number | null
+    low: boolean
+    estimate?: boolean
+  }
   edition: number | null
   pose: { x: number; y: number; yaw: number }
   vel: { linear: number; angular: number }

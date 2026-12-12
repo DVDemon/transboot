@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import ArmPanel from './components/ArmPanel'
+import CameraPanel from './components/CameraPanel'
 import Drive from './components/Drive'
-import PeripheryPanel from './components/PeripheryPanel'
 import LidarView from './components/LidarView'
-import VideoStream from './components/VideoStream'
+import PeripheryPanel from './components/PeripheryPanel'
 import { api, formatVoltage, type RobotSnapshot } from './lib/api'
 
 const POLL_MS = 1000
@@ -55,8 +55,7 @@ export default function App() {
       </header>
 
       <section className="video-row">
-        <VideoStream stream="rgb" title="Камера (RGB)" />
-        <VideoStream stream="depth" title="Глубина" hint="0.3–3 м: синий — близко, красный — далеко, чёрный — нет данных" />
+        <CameraPanel />
       </section>
 
       <section className="bottom-row">
@@ -64,7 +63,14 @@ export default function App() {
         <Drive />
 
         <div className="cards">
-          <Card title="Питание" value={formatVoltage(state?.battery.voltage ?? null)} />
+          <Card
+            title={state?.battery.estimate ? 'Заряд (оценка)' : 'Заряд'}
+            value={
+              state?.battery.percent !== null && state?.battery.percent !== undefined
+                ? `${state.battery.percent}% · ${formatVoltage(state.battery.voltage)}`
+                : '—'
+            }
+          />
           <Card title="Скорость" value={state ? `${state.vel.linear.toFixed(2)} м/с` : '—'} />
           <Card title="Поворот" value={state ? `${state.vel.angular.toFixed(2)} рад/с` : '—'} />
           <Card

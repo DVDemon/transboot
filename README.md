@@ -9,7 +9,8 @@ frontend на React. Управление и мониторинг по сети,
 
 ## Что показывает дашборд
 
-* **камера (RGB)** и **глубина** — WebRTC (H.264, аппаратное кодирование, через MediaMTX);
+* **камера (RGB)** и **глубина** — WebRTC (H.264, аппаратное кодирование, через MediaMTX),
+  во вкладках: кодируется только тот поток, который открыт;
 * **лидар** — 2D-карта скана с адаптивным масштабом;
 * **телеметрия** — напряжение, скорость, поза, частота лидара, версия прошивки.
 
@@ -97,6 +98,7 @@ catkin_make install
 |---|---|---|
 | rosbridge, extra-слой, backend, firewall, редирект 80→8000 | systemd (`enabled`) | `sudo systemctl enable --now rosbridge transbot-extra transbot-backend transbot-firewall transbot-web-redirect` |
 | видео: MediaMTX + media-слой (глубина + публикация RTSP) | systemd (`enabled`) | `sudo systemctl enable --now transbot-mediamtx transbot-media` |
+| гашение неиспользуемых узлов вендора | systemd (`enabled`) | `sudo systemctl enable --now transbot-trim` |
 | Пульт в браузере на экране робота (**отключён**) | `~/.config/autostart/transbot-ui.desktop.disabled` | `./deploy/install-autostart.sh` |
 | Ярлык на рабочем столе | `~/Desktop/transbot-ui.desktop` | он же |
 

@@ -2,19 +2,16 @@
 # -*- coding: utf-8 -*-
 """Медиа-сервис Transbot: ROS-изображения -> GStreamer -> RTSP -> MediaMTX -> WebRTC.
 
-Почему так:
-  * изображения берутся из ROS напрямую: Python 3 на этой машине не получает
-    большие Image-сообщения (проверено), а Python 2.7 + rospy работает штатно;
-  * кодирование — аппаратный H.264 (nvv4l2h264enc), без нагрузки на CPU;
-  * вещание идёт в MediaMTX по RTSP, а MediaMTX отдаёт браузеру уже WebRTC (WHEP).
-    Так поток кодируется ОДИН раз, сколько бы ни было зрителей
-    (webrtcbin в GStreamer 1.14 на этой сборке не даёт создать пады).
+Схема и почему так — docs/architecture.md, раздел 10.4.
+
+Режим экономии: кодируется только тот поток, который сейчас смотрит оператор.
+Переключение приходит по топику /media/active (std_msgs/String: "rgb" | "depth"),
+backend публикует его при смене вкладки в UI. Неактивный пайплайн переводится
+в NULL — освобождаются аппаратный энкодер, nvvidconv и копии кадров.
 
 Потоки:
-  rgb   — MJPEG штатного приложения (http://127.0.0.1:6500/video_feed).
-          Топик /image использовать нельзя: /image_msg штатное приложение
-          публикует только по запросу, и тот не идёт.
-  depth — /camera/depth/image_raw   (16UC1, раскрашивается в JET)
+  rgb   — MJPEG штатного приложения (http://127.0.0.1:6500/video_feed)
+  depth — /camera/depth/image_raw (16UC1, раскрашивается в JET)
 
 Запуск:
   rosrun transbot_media media_service.py
@@ -25,11 +22,11 @@ import time
 import urllib2
 
 import cv2
+import gi
 import numpy as np
 import rospy
 from sensor_msgs.msg import Image
-
-import gi
+from std_msgs.msg import String
 
 gi.require_version('Gst', '1.0')
 from gi.repository import Gst  # noqa: E402
@@ -37,7 +34,7 @@ from gi.repository import Gst  # noqa: E402
 Gst.init(None)
 
 PIPELINE_TEMPLATE = """
-appsrc name=src is-live=true format=time do-timestamp=true max-bytes=3000000
+appsrc name=src is-live=true format=time do-timestamp=true max-bytes=2000000
     caps=video/x-raw,format=BGRx,width={width},height={height},framerate={fps}/1
 ! nvvidconv
 ! video/x-raw(memory:NVMM),format=NV12
@@ -47,9 +44,11 @@ appsrc name=src is-live=true format=time do-timestamp=true max-bytes=3000000
 """
 
 
-def _encode_depth(msg):
+def _encode_depth(msg, width, height):
     """16UC1 (мм) -> цветная карта. 0 = нет данных (чёрный), 0.3..3 м -> JET."""
     raw = np.frombuffer(msg.data, dtype=np.uint16).reshape((msg.height, msg.width))
+    if (msg.width, msg.height) != (width, height):
+        raw = cv2.resize(raw, (width, height), interpolation=cv2.INTER_NEAREST)
     near, far = 300, 3000
     scaled = np.clip((raw.astype(np.int32) - near) * 255 // (far - near), 0, 255)
     colored = cv2.applyColorMap(scaled.astype(np.uint8), cv2.COLORMAP_JET)
@@ -80,9 +79,12 @@ def _mjpeg_frames(url, publisher, stop):
                     jpg = buf[start:end + 2]
                     buf = buf[end + 2:]
                     if not publisher.due():
-                        continue        # кадр не нужен — не тратим CPU на JPEG
+                        continue    # кадр не нужен — не тратим CPU на JPEG
                     frame = cv2.imdecode(np.frombuffer(jpg, dtype=np.uint8), cv2.IMREAD_COLOR)
                     if frame is not None:
+                        if (frame.shape[1], frame.shape[0]) != (publisher.width, publisher.height):
+                            frame = cv2.resize(frame, (publisher.width, publisher.height),
+                                               interpolation=cv2.INTER_AREA)
                         publisher.push(frame)
         except Exception as exc:  # noqa: BLE001
             rospy.logwarn_throttle(10.0, '[media] MJPEG %s: %s', url, exc)
@@ -92,9 +94,12 @@ def _mjpeg_frames(url, publisher, stop):
 class Publisher(object):
     """Один поток: appsrc -> аппаратный H.264 -> RTSP в MediaMTX."""
 
-    def __init__(self, name, source, fps, bitrate, rtsp_base):
+    def __init__(self, name, source, width, height, fps, bitrate, rtsp_base,
+                 enabled=False):
         self.name = name
         self.source = source
+        self.width = width
+        self.height = height
         self.fps = fps
         self.bitrate = bitrate
         self.rtsp_url = rtsp_base.rstrip('/') + '/' + name
@@ -103,55 +108,67 @@ class Publisher(object):
         self._lock = threading.Lock()
         self._last_push = 0.0
         self._frames = 0
-        self._bus = None
+        self._bus_thread = None
         self._stop = threading.Event()
+        if enabled:
+            self.enable()
 
-    # ------------------------------------------------------------ pipeline
+    # ------------------------------------------------------------ жизнь
 
-    def start(self):
-        desc = PIPELINE_TEMPLATE.format(width=640, height=480, fps=self.fps,
-                                        bitrate=self.bitrate, rtsp_url=self.rtsp_url)
+    def enable(self):
+        if self.pipeline is not None:
+            return
+        desc = PIPELINE_TEMPLATE.format(width=self.width, height=self.height,
+                                        fps=self.fps, bitrate=self.bitrate,
+                                        rtsp_url=self.rtsp_url)
         try:
-            self.pipeline = Gst.parse_launch(desc)
+            pipeline = Gst.parse_launch(desc)
         except Exception as exc:  # noqa: BLE001
             rospy.logerr('[media] %s: не удалось собрать pipeline: %s', self.name, exc)
-            return False
-        self.appsrc = self.pipeline.get_by_name('src')
-        self.pipeline.set_state(Gst.State.PLAYING)
-        self._bus = self.pipeline.get_bus()
-        threading.Thread(target=self._watch_bus, name='bus-' + self.name).start()
-        rospy.loginfo('[media] %s: публикация в %s', self.name, self.rtsp_url)
-        return True
+            return
+        self.pipeline = pipeline
+        self.appsrc = pipeline.get_by_name('src')
+        pipeline.set_state(Gst.State.PLAYING)
+        bus = pipeline.get_bus()
+        self._bus_thread = threading.Thread(target=self._watch_bus, args=(bus,),
+                                            name='bus-' + self.name)
+        self._bus_thread.daemon = True
+        self._bus_thread.start()
+        rospy.loginfo('[media] %s включён (%dx%d@%d -> %s)', self.name,
+                      self.width, self.height, self.fps, self.rtsp_url)
 
-    def _watch_bus(self):
+    def disable(self):
+        if self.pipeline is None:
+            return
+        self._stop.set()
+        self.pipeline.set_state(Gst.State.NULL)
+        self.pipeline = None
+        self.appsrc = None
+        self._stop = threading.Event()
+        rospy.loginfo('[media] %s выключен (экономия CPU)', self.name)
+
+    def _watch_bus(self, bus):
         while not self._stop.is_set():
-            msg = self._bus.timed_pop_filtered(
-                500 * Gst.MSECOND, Gst.MessageType.ERROR | Gst.MessageType.EOS)
+            msg = bus.timed_pop_filtered(500 * Gst.MSECOND,
+                                         Gst.MessageType.ERROR | Gst.MessageType.EOS)
             if msg is None:
                 continue
             if msg.type == Gst.MessageType.ERROR:
-                err, dbg = msg.parse_error()
+                err, _dbg = msg.parse_error()
                 rospy.logerr('[media] %s: ошибка конвейера: %s', self.name, err)
-                self._restart()
-            else:
-                rospy.logwarn('[media] %s: EOS, перезапуск', self.name)
-                self._restart()
-
-    def _restart(self):
-        time.sleep(2.0)
-        self.stop()
-        self.start()
-
-    def stop(self):
-        if self.pipeline is not None:
-            self.pipeline.set_state(Gst.State.NULL)
-            self.pipeline = None
+            break
+        if not self._stop.is_set():
+            # конвейер упал — пересоберём через пару секунд
+            time.sleep(2.0)
+            if not self._stop.is_set():
+                self.pipeline = None
+                self.appsrc = None
+                self.enable()
 
     # --------------------------------------------------------------- кадры
 
     def due(self):
-        """Пора ли обрабатывать следующий кадр. Экономит CPU: декодируем
-        и раскрашиваем только те кадры, что реально уйдут в энкодер."""
+        """Пора ли обрабатывать следующий кадр (и включён ли поток вообще)."""
         if self.appsrc is None:
             return False
         return (time.time() - self._last_push) >= (1.0 / float(self.fps))
@@ -179,49 +196,63 @@ class Publisher(object):
 def main():
     rospy.init_node('transbot_media', anonymous=False)
 
-    fps = int(rospy.get_param('~fps', 15))
-    rgb_bitrate = int(rospy.get_param('~rgb_bitrate', 2500000))
-    depth_bitrate = int(rospy.get_param('~depth_bitrate', 1500000))
     rtsp_base = rospy.get_param('~rtsp_base', 'rtsp://127.0.0.1:8554')
     mjpeg_url = rospy.get_param('~mjpeg_url', 'http://127.0.0.1:6500/video_feed')
     depth_topic = rospy.get_param('~depth_topic', '/camera/depth/image_raw')
 
-    rgb = Publisher('rgb', mjpeg_url, fps, rgb_bitrate, rtsp_base)
-    depth = Publisher('depth', depth_topic, fps, depth_bitrate, rtsp_base)
-    active = [p for p in (rgb, depth) if p.start()]
-    if not active:
-        rospy.logerr('[media] ни одного активного потока')
-        return
+    rgb = Publisher('rgb', mjpeg_url,
+                    width=int(rospy.get_param('~rgb_width', 480)),
+                    height=int(rospy.get_param('~rgb_height', 360)),
+                    fps=int(rospy.get_param('~rgb_fps', 10)),
+                    bitrate=int(rospy.get_param('~rgb_bitrate', 1200000)),
+                    rtsp_base=rtsp_base, enabled=True)
+
+    depth = Publisher('depth', depth_topic,
+                      width=int(rospy.get_param('~depth_width', 320)),
+                      height=int(rospy.get_param('~depth_height', 240)),
+                      fps=int(rospy.get_param('~depth_fps', 5)),
+                      bitrate=int(rospy.get_param('~depth_bitrate', 600000)),
+                      rtsp_base=rtsp_base, enabled=False)
+
+    default = rospy.get_param('~active_stream', 'rgb')
+    if default == 'depth':
+        rgb.disable()
+        depth.enable()
 
     stop = threading.Event()
 
-    if rgb in active:
-        t = threading.Thread(target=_mjpeg_frames, args=(mjpeg_url, rgb, stop),
-                             name='mjpeg-rgb')
-        t.daemon = True
-        t.start()
-        rospy.loginfo('[media] rgb <- %s', mjpeg_url)
+    mjpeg_thread = threading.Thread(target=_mjpeg_frames, args=(mjpeg_url, rgb, stop),
+                                    name='mjpeg-rgb')
+    mjpeg_thread.daemon = True
+    mjpeg_thread.start()
 
-    if depth in active:
-        def _depth_cb(msg):
-            if not depth.due():
-                return                  # лишние 30 Гц нам не нужны
-            try:
-                frame = _encode_depth(msg)
-            except Exception as exc:  # noqa: BLE001
-                rospy.logwarn_throttle(10.0, '[media] depth decode: %s', exc)
-                return
-            depth.push(frame)
+    def _depth_cb(msg):
+        if not depth.due():
+            return
+        try:
+            depth.push(_encode_depth(msg, depth.width, depth.height))
+        except Exception as exc:  # noqa: BLE001
+            rospy.logwarn_throttle(10.0, '[media] depth decode: %s', exc)
 
-        rospy.Subscriber(depth_topic, Image, _depth_cb, queue_size=1, buff_size=2 ** 24)
-        rospy.loginfo('[media] depth <- %s', depth_topic)
+    rospy.Subscriber(depth_topic, Image, _depth_cb, queue_size=1, buff_size=2 ** 24)
 
-    rospy.loginfo('[media] готово: %s',
-                  ', '.join('%s@%dfps' % (p.name, p.fps) for p in active))
+    def _on_active(msg):
+        """Переключение активного потока: кодируем только то, что смотрят."""
+        name = (msg.data or '').strip()
+        if name == 'rgb':
+            depth.disable()
+            rgb.enable()
+        elif name == 'depth':
+            rgb.disable()
+            depth.enable()
+        else:
+            rospy.logwarn('[media] неизвестный поток: %r', name)
+
+    rospy.Subscriber('/media/active', String, _on_active, queue_size=1)
+
+    rospy.loginfo('[media] готово; активен поток «%s»', default)
     rospy.spin()
     stop.set()
-    for p in active:
-        p.stop()
 
 
 if __name__ == '__main__':

@@ -17,4 +17,4 @@ for _ in $(seq 1 60); do
     sleep 2
 done
 
-exec /usr/bin/python3 -m uvicorn app.main:app --host "$API_HOST" --port "$API_PORT"
+exec /usr/bin/python3 -m uvicorn app.main:app --host "$API_HOST" --port "$API_PORT" --no-access-log

@@ -4,10 +4,13 @@
 Никакой бизнес-логики — только накопление и минимальные производные величины.
 """
 
+import json
 import math
 import threading
 import time
 from collections import deque
+
+from app.domain.battery import describe as describe_battery
 
 
 class RobotState(object):
@@ -33,6 +36,8 @@ class RobotState(object):
         self.scan = {"angle_min": 0.0, "angle_max": 0.0,
                      "angle_increment": 0.0, "ranges": []}
         self.scan_hz = 0.0
+        self.scan_json = json.dumps({"ts": None, "angle_min": 0.0,
+                                     "angle_increment": 0.0, "ranges": []})
         self.last_scan_ts = None
         self.counters = {"scan": 0, "odom": 0, "voltage": 0, "imu": 0}
 
@@ -84,13 +89,16 @@ class RobotState(object):
                 span = self._scan_stamps[-1] - self._scan_stamps[0]
                 if span > 0:
                     self.scan_hz = round((len(self._scan_stamps) - 1) / span, 2)
-            self.scan = {
+            frame = {
+                "ts": round(now, 3),
                 "angle_min": round(float(msg.get("angle_min", 0.0)), 4),
-                "angle_max": round(float(msg.get("angle_max", 0.0)), 4),
                 "angle_increment": round(float(msg.get("angle_increment", 0.0)) * step, 5),
                 # inf в JSON не сериализуется -> заменяем на null
                 "ranges": [None if _is_bad(v) else round(v, 2) for v in ranges[::step]],
             }
+            self.scan = frame
+            # сериализуем ОДИН раз на кадр, а не на каждый HTTP-запрос
+            self.scan_json = json.dumps(frame)
             self.counters["scan"] += 1
 
     # ------------------------------------------------------------- чтение
@@ -100,7 +108,7 @@ class RobotState(object):
             now = time.time()
             return {
                 "ts": now,
-                "battery": {"voltage": self.voltage},
+                "battery": describe_battery(self.voltage),
                 "edition": self.edition,
                 "pose": dict(self.pose),
                 "vel": dict(self.vel),
