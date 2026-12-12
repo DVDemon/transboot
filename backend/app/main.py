@@ -9,7 +9,7 @@
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -33,6 +33,21 @@ app.add_middleware(
 )
 
 app.include_router(rest_router, prefix="/api")
+
+
+@app.middleware("http")
+async def no_store_index(request, call_next):
+    """index.html не кешируем: после пересборки фронта имя бандла меняется,
+    и закешированный HTML ссылался бы на несуществующий файл."""
+    response = await call_next(request)
+    if request.url.path in ("/", "/index.html"):
+        response.headers["Cache-Control"] = "no-store, must-revalidate"
+    return response
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @app.on_event("startup")
