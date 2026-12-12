@@ -17,6 +17,11 @@ done
 # ("Can't initialize nvrm channel" + stack smashing), рендер идёт через SwiftShader.
 exec chromium-browser \
     --disable-gpu \
+    --password-store=basic \
+    --disable-session-crashed-bubble \
+    --hide-crash-restore-bubble \
+    --noerrdialogs \
+    --disable-infobars \
     --new-window "$URL" \
     --window-size=1600,1000 \
     --window-position=40,40 \
