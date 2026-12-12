@@ -7,7 +7,7 @@ source /opt/ros/melodic/setup.bash
 # штатные воркспейсы: нужны для transbot_msgs и остальных пакетов Yahboom
 source /home/jetson/software/transbot_library/devel/setup.bash --extend
 source /home/jetson/transbot_ws/devel/setup.bash --extend
-source /home/jetson/src/ros/ws/install/setup.bash
+source /home/jetson/src/ros/ws/install/setup.bash --extend
 
 export ROS_MASTER_URI="${ROS_MASTER_URI:-http://127.0.0.1:11311}"
 export ROS_IP="${ROS_IP:-127.0.0.1}"

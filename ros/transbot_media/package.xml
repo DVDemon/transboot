@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>transbot_media</name>
+  <version>0.1.0</version>
+  <description>
+    Медиа-сервис: ROS-изображения (RGB и глубина) -> GStreamer -> WebRTC.
+    Отдельный процесс на Python 2.7: только там штатно работает rospy с большими
+    Image-сообщениями, а аппаратный H.264 снимает нагрузку с CPU.
+  </description>
+  <maintainer email="jetson@transbot.local">Transbot project</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>rospy</depend>
+  <depend>sensor_msgs</depend>
+
+  <export/>
+</package>

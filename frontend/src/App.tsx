@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import LidarView from './components/LidarView'
+import VideoStream from './components/VideoStream'
 import { api, formatVoltage, type RobotSnapshot } from './lib/api'
 
 const POLL_MS = 1000
@@ -36,30 +38,35 @@ export default function App() {
         <h1>Transbot</h1>
         <span className={state?.rosbridge_connected ? 'dot ok' : 'dot bad'} />
         <span className="muted">
-          {state?.rosbridge_connected ? 'rosbridge подключён' : 'нет связи с ROS'}
+          {state?.rosbridge_connected ? 'ROS подключён' : 'нет связи с ROS'}
         </span>
+        {error && <span className="muted error-inline">· {error}</span>}
       </header>
 
-      {error && <div className="error">Ошибка: {error}</div>}
-
-      <section className="grid">
-        <Card title="Питание" value={formatVoltage(state?.battery.voltage ?? null)} />
-        <Card title="Лидар" value={state ? `${state.scan_hz.toFixed(1)} Гц` : '—'} />
-        <Card
-          title="Скорость"
-          value={state ? `${state.vel.linear.toFixed(2)} м/с` : '—'}
-        />
-        <Card
-          title="Поза"
-          value={
-            state
-              ? `x ${state.pose.x.toFixed(2)} · y ${state.pose.y.toFixed(2)} · ψ ${state.pose.yaw.toFixed(2)}`
-              : '—'
-          }
-        />
+      <section className="video-row">
+        <VideoStream stream="rgb" title="Камера (RGB)" />
+        <VideoStream stream="depth" title="Глубина" hint="0.3–3 м, синий — далеко, красный — близко" />
       </section>
 
-      <pre className="raw">{JSON.stringify(state, null, 2)}</pre>
+      <section className="bottom-row">
+        <LidarView />
+
+        <div className="cards">
+          <Card title="Питание" value={formatVoltage(state?.battery.voltage ?? null)} />
+          <Card title="Скорость" value={state ? `${state.vel.linear.toFixed(2)} м/с` : '—'} />
+          <Card title="Поворот" value={state ? `${state.vel.angular.toFixed(2)} рад/с` : '—'} />
+          <Card
+            title="Поза"
+            value={
+              state
+                ? `x ${state.pose.x.toFixed(2)} · y ${state.pose.y.toFixed(2)} · ψ ${state.pose.yaw.toFixed(2)}`
+                : '—'
+            }
+          />
+          <Card title="Лидар" value={state ? `${state.scan_hz.toFixed(1)} Гц` : '—'} />
+          <Card title="Прошивка" value={state?.edition ? state.edition.toFixed(2) : '—'} />
+        </div>
+      </section>
     </div>
   )
 }

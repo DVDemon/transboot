@@ -7,12 +7,19 @@ frontend на React. Управление и мониторинг по сети,
 * Железо (что реально стоит) — [docs/hardware.md](docs/hardware.md)
 * Журналы работ — [ops/](ops/)
 
+## Что показывает дашборд
+
+* **камера (RGB)** и **глубина** — WebRTC (H.264, аппаратное кодирование, через MediaMTX);
+* **лидар** — 2D-карта скана с адаптивным масштабом;
+* **телеметрия** — напряжение, скорость, поза, частота лидара, версия прошивки.
+
 ## Структура
 
 ```
 backend/            FastAPI + roslibpy (мост в ROS через rosbridge)
 frontend/           React 18 + Vite + TypeScript (собирается в dist/)
 ros/transbot_extra/ ROS-пакет: TF лидара/камеры, watchdog команд движения
+ros/transbot_media/ медиа-сервис: глубина из ROS + RGB из MJPEG -> H.264 -> RTSP
 ros/ws/             отдельный catkin-воркспейс под transbot_extra
 deploy/             systemd-юниты и скрипты запуска
 docs/               архитектура и описание платформы
@@ -89,6 +96,7 @@ catkin_make install
 | Что | Где | Как включить |
 |---|---|---|
 | rosbridge, extra-слой, backend, firewall, редирект 80→8000 | systemd (`enabled`) | `sudo systemctl enable --now rosbridge transbot-extra transbot-backend transbot-firewall transbot-web-redirect` |
+| видео: MediaMTX + media-слой (глубина + публикация RTSP) | systemd (`enabled`) | `sudo systemctl enable --now transbot-mediamtx transbot-media` |
 | Пульт в браузере на экране робота | `~/.config/autostart/transbot-ui.desktop` | `./deploy/install-autostart.sh` |
 | Ярлык на рабочем столе | `~/Desktop/transbot-ui.desktop` | он же |
 

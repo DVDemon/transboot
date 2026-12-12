@@ -1,0 +1,17 @@
+[Unit]
+Description=MediaMTX (RTSP -> WebRTC/WHEP for browser)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jetson
+Group=jetson
+ExecStart=/usr/local/bin/mediamtx /etc/transbot/mediamtx.yml
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

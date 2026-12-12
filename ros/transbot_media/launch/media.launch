@@ -1,0 +1,33 @@
+<launch>
+  <!--
+    Медиа-слой Transbot.
+
+    Глубина: Orbbec Astra через astra_camera. Критично, что бы драйвер НЕ открывал
+    UVC-камеру: иначе он конкурирует со штатным приложением Yahboom за одно
+    USB-устройство, и камера отваливается от шины (проверено).
+      * enable_color=false     — цвет не берём у Astra
+      * use_uvc_camera=false   — вообще не трогаем UVC-устройство
+      * depth_align=false      — не нужно программное совмещение с цветом
+      * point_cloud=false      — облако точек не используем, экономим CPU
+  -->
+  <include file="$(find astra_camera)/launch/astraproplus.launch">
+    <arg name="enable_color" value="false"/>
+    <arg name="enable_ir" value="false"/>
+    <arg name="use_uvc_camera" value="false"/>
+    <arg name="depth_align" value="false"/>
+    <arg name="enable_point_cloud" value="false"/>
+    <arg name="enable_point_cloud_xyzrgb" value="false"/>
+    <arg name="enable_d2c_viewer" value="false"/>
+  </include>
+
+  <!-- Публикация RGB (MJPEG штатного приложения) и глубины в MediaMTX по RTSP;
+       MediaMTX отдаёт браузеру WebRTC (WHEP). -->
+  <node pkg="transbot_media" type="media_service.py" name="transbot_media" output="screen">
+    <param name="fps" value="15"/>
+    <param name="rgb_bitrate" value="2500000"/>
+    <param name="depth_bitrate" value="1500000"/>
+    <param name="mjpeg_url" value="http://127.0.0.1:6500/video_feed"/>
+    <param name="depth_topic" value="/camera/depth/image_raw"/>
+    <param name="rtsp_base" value="rtsp://127.0.0.1:8554"/>
+  </node>
+</launch>

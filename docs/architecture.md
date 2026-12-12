@@ -387,6 +387,61 @@ backend/
 
 ---
 
+## 10.4 Медиа-слой: как сделано (реализовано в M1)
+
+Первоначальный план (WebRTC напрямую из GStreamer через `webrtcbin`) **не сработал**:
+в GStreamer 1.14 на этой сборке `webrtcbin` не отдаёт request-пады из Python
+(`get_request_pad`/`request_pad` → `NULL`), связать `rtph264pay` с ним нельзя.
+
+Принятая схема:
+
+```
+ROS /camera/depth/image_raw ─┐
+                             ├─► media_service (py2.7) ─► H.264 (nvv4l2h264enc) ─► RTSP ─► MediaMTX ─► WebRTC(WHEP) ─► браузер
+MJPEG штатного приложения ───┘
+```
+
+| Решение | Почему |
+|---|---|
+| **MediaMTX** (`/usr/local/bin/mediamtx`) как WebRTC-сервер | берёт на себя ICE/DTLS/SRTP и WHEP; одно кодирование на поток, число зрителей не влияет на CPU |
+| **RTSP-публикация** (`rtspclientsink`), а не WebRTC из GStreamer | нет падов `webrtcbin` в 1.14; RTSP — стабильный транспорт до MediaMTX |
+| **Аппаратный H.264** (`nvv4l2h264enc`) | ~0 нагрузки на CPU против софтверного x264 |
+| **RGB из MJPEG штатного приложения** (`:6500/video_feed`) | `/image_msg` штатное приложение публикует только по запросу, а `/image` в итоге пуст; MJPEG отдаётся всегда |
+| **Глубина только из astra_camera, без UVC** (`use_uvc_camera:=false`) | см. ниже — критично |
+
+### Критичное ограничение: UVC и Astra не уживаются
+
+`astra_camera` открывает UVC-камеру **даже при `enable_color:=false`** (для программного
+совмещения с цветом). Штатное приложение Yahboom держит её же. В результате USB-камера
+отваливается от шины (`/dev/video0` исчезает, `uvcvideo` не может зарегистрировать V4L2-узел).
+
+Правильные параметры запуска глубины (см. `ros/transbot_media/launch/media.launch`):
+
+```xml
+<arg name="enable_color" value="false"/>
+<arg name="use_uvc_camera" value="false"/>   <!-- обязательно -->
+<arg name="depth_align" value="false"/>
+<arg name="enable_point_cloud" value="false"/>
+```
+
+При их нарушении камера пропадает и RGB-поток умирает. Восстановление без перезагрузки:
+`echo 0 > /sys/bus/usb/devices/1-2.2.2/authorized; echo 1 > ...` (устройство вернётся,
+но может получить `/dev/video1`, и штатное приложение его уже не увидит).
+
+### Порты медиа
+
+| Порт | Назначение | Доступ |
+|---|---|---|
+| 8554/TCP | RTSP-приём от media_service | localhost |
+| 8889/TCP | WebRTC/WHEP для браузера | LAN |
+| 8189/UDP | ICE (WebRTC) | LAN |
+| 8100 | старый WS-сигналинг (оставлен свободным) | — |
+
+Примечание: MediaMTX по умолчанию слушает **UDP 8000** (`rtpAddress`), который занимает
+штатное приложение, — в конфиге перенесено на `:8002`.
+
+---
+
 ## 11. Нефункциональные требования и бюджет ресурсов
 
 | Компонент | RAM | CPU |
