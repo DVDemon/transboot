@@ -602,3 +602,78 @@ input[type='range'] {
     transition: none !important;
   }
 }
+
+/* ---- схема руки ---- */
+
+.arm-scheme {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  margin-bottom: 4px;
+}
+
+.scheme-ground {
+  stroke: var(--card-border);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.scheme-base {
+  fill: var(--card-border);
+}
+
+.scheme-link {
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.scheme-jaw {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.scheme-target {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  opacity: 0.75;
+}
+
+.scheme-joint {
+  fill: var(--head);
+}
+
+.scheme-dial {
+  fill: none;
+  stroke: var(--card-border);
+  stroke-width: 1.5;
+}
+
+.scheme-dial-axis {
+  stroke: var(--card-border);
+  stroke-width: 1;
+}
+
+.scheme-needle {
+  stroke: var(--green);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.scheme-label {
+  fill: var(--muted);
+  font-size: 10px;
+  font-family: inherit;
+}

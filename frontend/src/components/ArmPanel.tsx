@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ArmScheme from './ArmScheme'
 
 interface Joint {
   id: number
@@ -18,6 +19,7 @@ export default function ArmPanel() {
   const [busy, setBusy] = useState(false)
   const poseRef = useRef(pose)
   const debounceRef = useRef<Record<number, number>>({})
+  const syncedRef = useRef(false)   // ползунки инициализируются фактической позой
   poseRef.current = pose
 
   const loadActual = useCallback(async () => {
@@ -25,8 +27,21 @@ export default function ArmPanel() {
       const res = await fetch('/api/arm')
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
-      setActual((data.joints ?? []) as Joint[])
+      const joints = (data.joints ?? []) as Joint[]
+      setActual(joints)
       setError(null)
+      // первый ответ — подставляем в ползунки реальную позу руки,
+      // чтобы UI не показывал цель, которой на железе нет
+      if (!syncedRef.current && joints.length) {
+        syncedRef.current = true
+        setPose((prev) => {
+          const next = { ...prev }
+          joints.forEach((j) => {
+            if (typeof j.angle === 'number') next[j.id] = Math.round(j.angle)
+          })
+          return next
+        })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
@@ -34,7 +49,7 @@ export default function ArmPanel() {
 
   useEffect(() => {
     void loadActual()
-    const timer = window.setInterval(() => void loadActual(), 2000)
+    const timer = window.setInterval(() => void loadActual(), 1000)
     return () => window.clearInterval(timer)
   }, [loadActual])
 
@@ -90,6 +105,8 @@ export default function ArmPanel() {
         <span>Роборука</span>
         <span className="tag">{busy ? 'команда…' : 'готова'}</span>
       </div>
+
+      <ArmScheme target={pose} actual={actualById} />
 
       {JOINTS.map((joint) => (
         <div className="joint" key={joint.id}>
