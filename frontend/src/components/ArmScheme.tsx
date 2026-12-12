@@ -1,11 +1,14 @@
 /**
- * Схема роборуки: вид сбоку (наклон + клешня) и компас поворота базы.
+ * Схема роборуки: двухзвенник в вертикальной плоскости + клешня.
  *
- * Ориентиры из прошивки Yahboom: при 180° рука стоит вертикально,
- * уменьшение угла 7/8 уводит её вниз, уменьшение угла 9 раскрывает клешню.
+ * Фактическая механика этой платформы: горизонтального поворота у руки нет,
+ * работают два сочленения в вертикальной плоскости и захват:
+ *   7 — плечо, 8 — локоть, 9 — клешня.
  *
- * Сплошная линия — фактические углы (читаются из /CurrentAngle),
- * пунктир — цель, которую только что отправили оператором.
+ * Семантика прошивки: при 180° рука вытянута вверх, уменьшение 7/8 уводит
+ * звено вниз-вперёд, уменьшение 9 раскрывает клешню.
+ *
+ * Сплошная линия — фактические углы (/CurrentAngle), пунктир — цель из UI.
  */
 
 interface Props {
@@ -13,23 +16,25 @@ interface Props {
   actual: Record<number, number>
 }
 
-const L1 = 58          // длина первого звена, px
-const L2 = 46          // длина второго звена, px
-const BASE_X = 78
-const BASE_Y = 168
-const MAST = 26
+const L1 = 60          // плечо, px
+const L2 = 54          // локоть, px
+const BASE_X = 96
+const BASE_Y = 172
+const PEDESTAL = 16
 
-function point(x: number, y: number) {
-  return `${x.toFixed(1)},${y.toFixed(1)}`
-}
+const rad = (deg: number) => (deg * Math.PI) / 180
 
-function armPath(a8: number) {
-  const pivot = { x: BASE_X, y: BASE_Y - MAST }
-  const elbow = { x: pivot.x, y: pivot.y - L1 }
-  const theta = ((180 - a8) * Math.PI) / 180
-  const dir = { x: Math.sin(theta), y: -Math.cos(theta) }
-  const tip = { x: elbow.x + L2 * dir.x, y: elbow.y + L2 * dir.y }
-  return { pivot, elbow, tip, dir }
+function jointsFor(a7: number, a8: number) {
+  const pivot = { x: BASE_X, y: BASE_Y - PEDESTAL }
+  const t1 = rad(180 - a7)                 // плечо от вертикали
+  const d1 = { x: Math.sin(t1), y: -Math.cos(t1) }
+  const elbow = { x: pivot.x + L1 * d1.x, y: pivot.y + L1 * d1.y }
+
+  const t2 = t1 + rad(180 - a8)            // локоть относительно плеча
+  const d2 = { x: Math.sin(t2), y: -Math.cos(t2) }
+  const tip = { x: elbow.x + L2 * d2.x, y: elbow.y + L2 * d2.y }
+
+  return { pivot, elbow, tip, d2 }
 }
 
 export default function ArmScheme({ target, actual }: Props) {
@@ -41,104 +46,58 @@ export default function ArmScheme({ target, actual }: Props) {
   const t8 = target[8] ?? a8
   const t9 = target[9] ?? a9
 
-  const now = armPath(a8)
-  const want = armPath(t8)
+  const now = jointsFor(a7, a8)
+  const want = jointsFor(t7, t8)
 
-  // раскрытие клешни: при 180° закрыта, при 30° максимально раскрыта
-  const open = Math.max(0, Math.min(1, (180 - a9) / 150))
-  const openWant = Math.max(0, Math.min(1, (180 - t9) / 150))
+  const openOf = (angle: number) => Math.max(0, Math.min(1, (180 - angle) / 150))
 
-  const jaw = (tip: { x: number; y: number }, dir: { x: number; y: number }, spread: number) => {
+  const jaw = (tip: { x: number; y: number }, dir: { x: number; y: number }, open: number) => {
     const perp = { x: -dir.y, y: dir.x }
-    const len = 13
-    const half = 4 + spread * 12
-    const left = {
-      x: tip.x + perp.x * half,
-      y: tip.y + perp.y * half,
-    }
-    const right = {
-      x: tip.x - perp.x * half,
-      y: tip.y - perp.y * half,
-    }
+    const len = 14
+    const half = 3 + open * 11
+    const a = { x: tip.x + perp.x * half, y: tip.y + perp.y * half }
+    const b = { x: tip.x - perp.x * half, y: tip.y - perp.y * half }
     return {
-      left: [point(left.x, left.y), point(left.x + dir.x * len, left.y + dir.y * len)],
-      right: [point(right.x, right.y), point(right.x + dir.x * len, right.y + dir.y * len)],
+      left: `${a.x.toFixed(1)},${a.y.toFixed(1)} ${(a.x + dir.x * len).toFixed(1)},${(a.y + dir.y * len).toFixed(1)}`,
+      right: `${b.x.toFixed(1)},${b.y.toFixed(1)} ${(b.x + dir.x * len).toFixed(1)},${(b.y + dir.y * len).toFixed(1)}`,
     }
   }
 
-  const jawNow = jaw(now.tip, now.dir, open)
-  const jawWant = jaw(want.tip, want.dir, openWant)
-
-  // компас поворота базы: 180° — вперёд
-  const yaw = ((a7 - 180) * Math.PI) / 180
-  const yawWant = ((t7 - 180) * Math.PI) / 180
-  const CX = 214
-  const CY = 82
-  const R = 34
+  const jawNow = jaw(now.tip, now.d2, openOf(a9))
+  const jawWant = jaw(want.tip, want.d2, openOf(t9))
 
   return (
+    <div className="arm-scheme-wrap">
     <svg className="arm-scheme" viewBox="0 0 280 190" role="img" aria-label="Схема руки">
-      {/* земля */}
-      <line x1="20" y1={BASE_Y} x2="150" y2={BASE_Y} className="scheme-ground" />
-
-      {/* основание и стойка */}
-      <rect x={BASE_X - 14} y={BASE_Y - 12} width="28" height="12" rx="3" className="scheme-base" />
-      <line x1={BASE_X} y1={BASE_Y - 12} x2={BASE_X} y2={BASE_Y - MAST} className="scheme-link" />
+      {/* земля и основание */}
+      <line x1="24" y1={BASE_Y} x2="168" y2={BASE_Y} className="scheme-ground" />
+      <rect x={BASE_X - 18} y={BASE_Y - 10} width="36" height="10" rx="3" className="scheme-base" />
+      <line x1={BASE_X} y1={BASE_Y - 10} x2={BASE_X} y2={BASE_Y - PEDESTAL} className="scheme-link" />
 
       {/* цель — пунктиром */}
       <polyline
         className="scheme-target"
-        points={[
-          point(want.pivot.x, want.pivot.y),
-          point(want.elbow.x, want.elbow.y),
-          point(want.tip.x, want.tip.y),
-        ].join(' ')}
+        points={`${want.pivot.x},${want.pivot.y} ${want.elbow.x},${want.elbow.y} ${want.tip.x},${want.tip.y}`}
       />
-      <polyline className="scheme-target" points={jawWant.left.join(' ')} />
-      <polyline className="scheme-target" points={jawWant.right.join(' ')} />
+      <polyline className="scheme-target" points={jawWant.left} />
+      <polyline className="scheme-target" points={jawWant.right} />
 
-      {/* факт — сплошной */}
+      {/* факт — сплошным */}
       <polyline
         className="scheme-link"
-        points={[
-          point(now.pivot.x, now.pivot.y),
-          point(now.elbow.x, now.elbow.y),
-          point(now.tip.x, now.tip.y),
-        ].join(' ')}
+        points={`${now.pivot.x},${now.pivot.y} ${now.elbow.x},${now.elbow.y} ${now.tip.x},${now.tip.y}`}
       />
-      <polyline className="scheme-jaw" points={jawNow.left.join(' ')} />
-      <polyline className="scheme-jaw" points={jawNow.right.join(' ')} />
+      <polyline className="scheme-jaw" points={jawNow.left} />
+      <polyline className="scheme-jaw" points={jawNow.right} />
 
       {/* шарниры */}
-      <circle cx={now.pivot.x} cy={now.pivot.y} r="4" className="scheme-joint" />
-      <circle cx={now.elbow.x} cy={now.elbow.y} r="3.5" className="scheme-joint" />
-
-      {/* поворот базы */}
-      <circle cx={CX} cy={CY} r={R} className="scheme-dial" />
-      <line x1={CX - R} y1={CY} x2={CX + R} y2={CY} className="scheme-dial-axis" />
-      <line x1={CX} y1={CY - R} x2={CX} y2={CY + R} className="scheme-dial-axis" />
-      <line
-        className="scheme-target"
-        x1={CX}
-        y1={CY}
-        x2={CX + Math.sin(yawWant) * R}
-        y2={CY - Math.cos(yawWant) * R}
-      />
-      <line
-        className="scheme-needle"
-        x1={CX}
-        y1={CY}
-        x2={CX + Math.sin(yaw) * R}
-        y2={CY - Math.cos(yaw) * R}
-      />
-      <circle cx={CX} cy={CY} r="3" className="scheme-joint" />
-      <text x={CX} y={CY + R + 14} className="scheme-label" textAnchor="middle">
-        поворот {a7.toFixed(0)}°
-      </text>
-
-      <text x={BASE_X} y={BASE_Y + 16} className="scheme-label" textAnchor="middle">
-        наклон {a8.toFixed(0)}° · захват {a9.toFixed(0)}°
-      </text>
+      <circle cx={now.pivot.x} cy={now.pivot.y} r="4.5" className="scheme-joint" />
+      <circle cx={now.elbow.x} cy={now.elbow.y} r="4" className="scheme-joint" />
     </svg>
+
+      <div className="scheme-caption">
+        плечо {a7.toFixed(0)}° · локоть {a8.toFixed(0)}° · захват {a9.toFixed(0)}°
+      </div>
+    </div>
   )
 }

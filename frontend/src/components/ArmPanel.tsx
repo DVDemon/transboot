@@ -7,8 +7,8 @@ interface Joint {
 }
 
 const JOINTS = [
-  { id: 7, name: 'Поворот базы', min: 0, max: 225 },
-  { id: 8, name: 'Наклон', min: 30, max: 270 },
+  { id: 7, name: 'Плечо', min: 0, max: 225 },
+  { id: 8, name: 'Локоть', min: 30, max: 270 },
   { id: 9, name: 'Захват', min: 30, max: 180 },
 ]
 
