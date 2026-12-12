@@ -17,6 +17,7 @@ backend публикует его при смене вкладки в UI. Неа
   rosrun transbot_media media_service.py
 """
 
+import subprocess
 import threading
 import time
 import urllib2
@@ -56,7 +57,84 @@ def _encode_depth(msg, width, height):
     return colored
 
 
-def _mjpeg_frames(url, publisher, stop):
+class ExposureController(object):
+    """Авто-экспозиция своими руками.
+
+    Камера (UVC-часть Orbbec Astra) полноценного авто-режима не имеет:
+    exposure_auto=2 драйвер отвергает (EINVAL), остаются ручной (1) и
+    shutter-priority (3), в котором картинка в темноте остаётся чёрной.
+    Поэтому крутим усиление/экспозицию/яркость сами по яркости кадра.
+    """
+
+    TARGET_LOW = 70
+    TARGET_HIGH = 160
+    INTERVAL = 2.0
+
+    def __init__(self, device='/dev/video0', enabled=True,
+                 gain=60, exposure=1200, brightness=0):
+        self.device = device
+        self.enabled = enabled
+        self.gain = gain
+        self.exposure = exposure
+        self.brightness = brightness
+        self._last = 0.0
+        self._lock = threading.Lock()
+        if enabled:
+            self._apply()
+
+    def _apply(self):
+        try:
+            subprocess.call([
+                'v4l2-ctl', '-d', self.device,
+                '-c', 'exposure_auto=1',
+                '-c', 'gain=%d' % int(self.gain),
+                '-c', 'exposure_absolute=%d' % int(self.exposure),
+                '-c', 'brightness=%d' % int(self.brightness),
+            ], stdout=open('/dev/null', 'w'), stderr=subprocess.STDOUT)
+        except Exception as exc:  # noqa: BLE001
+            rospy.logwarn_throttle(30.0, '[media] экспозиция: %s', exc)
+
+    def update(self, frame):
+        """Подстраиваем параметры по среднему кадру (не чаще INTERVAL)."""
+        if not self.enabled:
+            return
+        with self._lock:
+            now = time.time()
+            if now - self._last < self.INTERVAL:
+                return
+            self._last = now
+
+        mean = float(frame.mean())
+        changed = False
+
+        if mean < self.TARGET_LOW:
+            if self.gain < 100:
+                self.gain = min(100, self.gain + 15)
+                changed = True
+            elif self.exposure < 3000:
+                self.exposure = min(3000, self.exposure + 600)
+                changed = True
+            elif self.brightness < 64:
+                self.brightness = min(64, self.brightness + 10)
+                changed = True
+        elif mean > self.TARGET_HIGH:
+            if self.brightness > 0:
+                self.brightness = max(0, self.brightness - 10)
+                changed = True
+            elif self.exposure > 300:
+                self.exposure = max(300, self.exposure - 400)
+                changed = True
+            elif self.gain > 0:
+                self.gain = max(0, self.gain - 15)
+                changed = True
+
+        if changed:
+            self._apply()
+            rospy.loginfo('[media] экспозиция: яркость %.0f -> gain=%d exposure=%d brightness=%d',
+                          mean, self.gain, self.exposure, self.brightness)
+
+
+def _mjpeg_frames(url, publisher, stop, exposure=None):
     """Читает multipart MJPEG и отдаёт кадры. Кадры вырезаем по маркерам JPEG."""
     while not stop.is_set():
         try:
@@ -82,6 +160,8 @@ def _mjpeg_frames(url, publisher, stop):
                         continue    # кадр не нужен — не тратим CPU на JPEG
                     frame = cv2.imdecode(np.frombuffer(jpg, dtype=np.uint8), cv2.IMREAD_COLOR)
                     if frame is not None:
+                        if exposure is not None:
+                            exposure.update(frame)
                         if (frame.shape[1], frame.shape[0]) != (publisher.width, publisher.height):
                             frame = cv2.resize(frame, (publisher.width, publisher.height),
                                                interpolation=cv2.INTER_AREA)
@@ -221,7 +301,15 @@ def main():
 
     stop = threading.Event()
 
-    mjpeg_thread = threading.Thread(target=_mjpeg_frames, args=(mjpeg_url, rgb, stop),
+    exposure = ExposureController(
+        device=rospy.get_param('~exposure_device', '/dev/video0'),
+        enabled=bool(rospy.get_param('~auto_exposure', True)),
+        gain=int(rospy.get_param('~exposure_gain', 60)),
+        exposure=int(rospy.get_param('~exposure_value', 1200)),
+    )
+
+    mjpeg_thread = threading.Thread(target=_mjpeg_frames,
+                                    args=(mjpeg_url, rgb, stop, exposure),
                                     name='mjpeg-rgb')
     mjpeg_thread.daemon = True
     mjpeg_thread.start()

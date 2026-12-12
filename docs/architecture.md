@@ -454,6 +454,16 @@ Jetson Nano не тянет два потока 640×480@15 одновремен
 Погашены неиспользуемые узлы штатного стека (`TransbotPatrol`, `edge_detection`,
 `contour_moments`) юнитом `transbot-trim.service` — это ещё ~7% CPU.
 
+### Свет и экспозиция камеры
+
+У UVC-камеры **нет полноценного авто-режима**: `exposure_auto=2` драйвер отвергает,
+доступны только ручной (`1`) и shutter priority (`3`), причём в `3` в темноте кадр
+остаётся чёрным. Своего `gain_auto` тоже нет.
+
+Поэтому адаптация сделана в `media_service.py` (`ExposureController`): каждые 2 с
+по средней яркости кадра регулируются `gain`, `exposure_absolute` и `brightness`
+с целевым диапазоном 70…160. Замеры и подробности — [../ops/camera-lowlight.md](../ops/camera-lowlight.md).
+
 ### Порты медиа
 
 | Порт | Назначение | Доступ |
