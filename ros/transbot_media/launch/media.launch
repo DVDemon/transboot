@@ -18,6 +18,9 @@
     <arg name="enable_point_cloud" value="false"/>
     <arg name="enable_point_cloud_xyzrgb" value="false"/>
     <arg name="enable_d2c_viewer" value="false"/>
+    <!-- 30 Гц глубины вместе с UVC-камерой упираются в пропускную способность USB,
+         в логах сыпется VI-предупреждение "limiting sensor output frequency". -->
+    <arg name="depth_fps" value="15"/>
   </include>
 
   <!-- Публикация RGB (MJPEG штатного приложения) и глубины в MediaMTX по RTSP;

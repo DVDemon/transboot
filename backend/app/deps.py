@@ -5,6 +5,8 @@ import logging
 from fastapi import Header, HTTPException
 
 from app.config import settings
+from app.domain.accessories import AccessoriesController
+from app.domain.arm import ArmController
 from app.domain.motion import MotionController
 from app.domain.state import RobotState
 from app.ros.client import RosClient
@@ -16,6 +18,8 @@ state = RobotState()
 motion = MotionController(client,
                           max_linear=settings.max_linear,
                           max_angular=settings.max_angular)
+arm = ArmController(client)
+accessories = AccessoriesController(client, camera_is_astra=True)
 
 
 def wire_subscriptions():
@@ -23,7 +27,8 @@ def wire_subscriptions():
     client.subscribe("/voltage", "transbot_msgs/Battery", state.on_voltage)
     client.subscribe("/edition", "transbot_msgs/Edition", state.on_edition)
     client.subscribe("/odom", "nav_msgs/Odometry", state.on_odom)
-    client.subscribe("/imu/data", "sensor_msgs/Imu", state.on_imu)
+    # /imu/data намеренно не подписываем: в UI он не используется, а поток
+    # 30 Гц через rosbridge заметно грузит CPU Jetson.
     client.subscribe("/scan", "sensor_msgs/LaserScan", state.on_scan)
 
 

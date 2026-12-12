@@ -38,12 +38,10 @@ Gst.init(None)
 
 PIPELINE_TEMPLATE = """
 appsrc name=src is-live=true format=time do-timestamp=true max-bytes=3000000
-    caps=video/x-raw,format=BGR,width={width},height={height},framerate={fps}/1
-! videoconvert
-! video/x-raw,format=NV12
+    caps=video/x-raw,format=BGRx,width={width},height={height},framerate={fps}/1
 ! nvvidconv
 ! video/x-raw(memory:NVMM),format=NV12
-! nvv4l2h264enc bitrate={bitrate} preset-level=1 insert-sps-pps=true
+! nvv4l2h264enc bitrate={bitrate} preset-level=1 insert-sps-pps=true iframeinterval=15
 ! h264parse config-interval=1
 ! rtspclientsink location={rtsp_url} protocols=tcp+udp-mcast+udp latency=0
 """
@@ -165,6 +163,10 @@ class Publisher(object):
         if now - self._last_push < (1.0 / float(self.fps)):
             return                      # не гоняем энкодер чаще нужного
         try:
+            # BGRx отдаём напрямую в nvvidconv: конвертация цвета идёт на VIC,
+            # а не в программном videoconvert (экономия CPU на Nano)
+            if frame.ndim == 3 and frame.shape[2] == 3:
+                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2BGRA)
             buf = Gst.Buffer.new_wrapped(frame.tobytes())
             with self._lock:
                 self.appsrc.emit('push-buffer', buf)

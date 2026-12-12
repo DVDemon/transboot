@@ -1,5 +1,7 @@
 """REST API: состояние, телеметрия и команды управления."""
 
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -13,6 +15,34 @@ class VelRequest(BaseModel):
     linear: float = 0.0
     angular: float = 0.0
     ttl_ms: int = 500
+
+
+class JointRequest(BaseModel):
+    id: int
+    angle: float
+    run_time: int = 800
+
+
+class ArmRequest(BaseModel):
+    joints: List[dict]
+
+
+class GimbalRequest(BaseModel):
+    pan: Optional[float] = None
+    tilt: Optional[float] = None
+
+
+class LightRequest(BaseModel):
+    effect: int
+    speed: int = 5
+
+
+class HeadlightRequest(BaseModel):
+    level: int
+
+
+class BuzzerRequest(BaseModel):
+    ms: int = 200
 
 
 @router.get("/health")
@@ -65,3 +95,73 @@ def cmd_stop(_=Depends(deps.require_token)):
         return deps.motion.stop('api stop')
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+# ---------------------------------------------------------------- рука
+
+@router.get("/arm")
+def arm_state(_=Depends(deps.require_token)):
+    try:
+        return {"joints": deps.arm.read(), "limits": {
+            "7": [0, 225], "8": [30, 270], "9": [30, 180]}}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/cmd/arm")
+def cmd_arm(req: ArmRequest, _=Depends(deps.require_token)):
+    if not deps.client.connected:
+        raise HTTPException(status_code=503, detail="rosbridge недоступен")
+    try:
+        applied = deps.arm.apply(req.joints)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return {"accepted": True, "joints": applied}
+
+
+@router.post("/cmd/arm/home")
+def cmd_arm_home(_=Depends(deps.require_token)):
+    try:
+        return {"accepted": True, "joints": deps.arm.home()}
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+# ------------------------------------------------------------- периферия
+
+@router.post("/cmd/gimbal")
+def cmd_gimbal(req: GimbalRequest, _=Depends(deps.require_token)):
+    try:
+        return deps.accessories.gimbal(req.pan, req.tilt)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/cmd/light")
+def cmd_light(req: LightRequest, _=Depends(deps.require_token)):
+    try:
+        return deps.accessories.light_effect(req.effect, req.speed)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/cmd/headlight")
+def cmd_headlight(req: HeadlightRequest, _=Depends(deps.require_token)):
+    try:
+        return deps.accessories.headlight(req.level)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/cmd/buzzer")
+def cmd_buzzer(req: BuzzerRequest, _=Depends(deps.require_token)):
+    try:
+        return deps.accessories.buzzer(req.ms)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

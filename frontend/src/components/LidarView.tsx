@@ -32,7 +32,7 @@ export default function LidarView() {
     }
 
     tick()
-    timer = window.setInterval(tick, 140)
+    timer = window.setInterval(tick, 200)
 
     const hzTimer = window.setInterval(async () => {
       try {

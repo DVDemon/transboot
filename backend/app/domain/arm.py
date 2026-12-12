@@ -1,0 +1,86 @@
+"""Роборука: три шинных сервопривода (ID 7/8/9) + чтение текущих углов.
+
+Особенности платформы (см. docs/hardware.md):
+  * ID 7 — поворот базы,      рабочий диапазон 0…225°
+  * ID 8 — «локоть»,          рабочий диапазон 30…270°
+  * ID 9 — захват,            рабочий диапазон 30…180°
+  * run_time (мс) задаёт скорость перемещения; драйвер ИГНОРИРУЕТ joint с
+    run_time == 0, поэтому минимальное значение здесь — 50 мс.
+
+Сервис /CurrentAngle отдаёт фактические углы — их и показываем оператору.
+"""
+
+import logging
+
+log = logging.getLogger(__name__)
+
+ARM_TOPIC = '/TargetAngle'
+ARM_TOPIC_TYPE = 'transbot_msgs/Arm'
+ARM_SERVICE = '/CurrentAngle'
+ARM_SERVICE_TYPE = 'transbot_msgs/RobotArm'
+
+# id -> (мин, макс, имя по-человечески)
+JOINTS = {
+    7: (0, 225, 'поворот'),
+    8: (30, 270, 'наклон'),
+    9: (30, 180, 'захват'),
+}
+
+MIN_RUN_TIME = 50
+MAX_RUN_TIME = 2000
+
+# Поза «по умолчанию»: рука поднята, захват открыт
+HOME_POSE = [
+    {'id': 7, 'angle': 180.0, 'run_time': 900},
+    {'id': 8, 'angle': 180.0, 'run_time': 900},
+    {'id': 9, 'angle': 90.0, 'run_time': 700},
+]
+
+
+class ArmController(object):
+
+    def __init__(self, client):
+        self._client = client
+
+    def validate(self, joint):
+        joint_id = int(joint.get('id', 0))
+        if joint_id not in JOINTS:
+            raise ValueError('неизвестный сустав %s (допустимы 7, 8, 9)' % joint_id)
+        low, high, name = JOINTS[joint_id]
+        angle = float(joint.get('angle', 0))
+        if not (low <= angle <= high):
+            raise ValueError('сустав %d (%s): угол %.1f вне диапазона %d…%d'
+                             % (joint_id, name, angle, low, high))
+        run_time = int(joint.get('run_time', 800))
+        run_time = max(MIN_RUN_TIME, min(MAX_RUN_TIME, run_time))
+        return {'id': joint_id, 'angle': round(angle, 1), 'run_time': run_time}
+
+    def apply(self, joints):
+        """Отправить позу. Возвращает то, что реально ушло в ROS."""
+        if not joints:
+            raise ValueError('пустой список суставов')
+        validated = [self.validate(j) for j in joints]
+
+        # драйвер ждёт массив Joint[] в поле joint
+        message = {'joint': [
+            {'id': j['id'], 'angle': j['angle'], 'run_time': j['run_time']}
+            for j in validated
+        ]}
+        self._client.publish(ARM_TOPIC, ARM_TOPIC_TYPE, message)
+        log.info('рука: %s', validated)
+        return validated
+
+    def home(self):
+        return self.apply(HOME_POSE)
+
+    def read(self):
+        """Фактические углы через /CurrentAngle."""
+        response = self._client.call(ARM_SERVICE, ARM_SERVICE_TYPE, {'apply': ''})
+        result = []
+        for joint in (response or {}).get('RobotArm', {}).get('joint', []) or []:
+            result.append({
+                'id': int(joint.get('id', 0)),
+                'angle': round(float(joint.get('angle', 0)), 1),
+            })
+        result.sort(key=lambda item: item['id'])
+        return result

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import ArmPanel from './components/ArmPanel'
 import Drive from './components/Drive'
+import PeripheryPanel from './components/PeripheryPanel'
 import LidarView from './components/LidarView'
 import VideoStream from './components/VideoStream'
 import { api, formatVoltage, type RobotSnapshot } from './lib/api'
@@ -76,6 +78,11 @@ export default function App() {
           <Card title="Лидар" value={state ? `${state.scan_hz.toFixed(1)} Гц` : '—'} />
           <Card title="Прошивка" value={state?.edition ? state.edition.toFixed(2) : '—'} />
         </div>
+      </section>
+
+      <section className="panel-row">
+        <ArmPanel />
+        <PeripheryPanel />
       </section>
     </div>
   )
