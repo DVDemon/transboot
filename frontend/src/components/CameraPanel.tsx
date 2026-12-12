@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import VideoSurface from './VideoSurface'
 
 type Tab = 'rgb' | 'depth'
@@ -15,6 +15,7 @@ export default function CameraPanel() {
   const [pan, setPan] = useState(90)
   const [panSent, setPanSent] = useState(90)
   const [error, setError] = useState<string | null>(null)
+  const debounceRef = useRef<number | null>(null)
 
   const sendPan = useCallback(async (value: number) => {
     try {
@@ -30,6 +31,14 @@ export default function CameraPanel() {
       setError(err instanceof Error ? err.message : String(err))
     }
   }, [])
+
+  // команда уходит через 250 мс после последнего движения ползунка:
+  // pointerup ненадёжен — отпускание мыши вне элемента не доставляется
+  function onPanChange(value: number) {
+    setPan(value)
+    if (debounceRef.current !== null) window.clearTimeout(debounceRef.current)
+    debounceRef.current = window.setTimeout(() => void sendPan(value), 250)
+  }
 
   // при переключении вкладки: гасим второй пайплайн на роботе и сбрасываем состояние
   useEffect(() => {
@@ -81,9 +90,7 @@ export default function CameraPanel() {
           min={60}
           max={120}
           value={pan}
-          onChange={(e) => setPan(Number(e.target.value))}
-          onPointerUp={() => void sendPan(pan)}
-          onKeyUp={() => void sendPan(pan)}
+          onChange={(e) => onPanChange(Number(e.target.value))}
         />
         <div className="stream-hint">
           камера поворачивается только по горизонтали; отправлено {panSent}°

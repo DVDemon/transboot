@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 const EFFECTS = [
   { value: 0, label: 'Выкл' },
@@ -15,6 +15,7 @@ export default function PeripheryPanel() {
   const [speed, setSpeed] = useState(5)
   const [headlight, setHeadlight] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const debounceRef = useRef<number | null>(null)
 
   const call = useCallback(async (path: string, body: unknown) => {
     try {
@@ -77,9 +78,13 @@ export default function PeripheryPanel() {
           min={0}
           max={100}
           value={headlight}
-          onChange={(e) => setHeadlight(Number(e.target.value))}
-          onPointerUp={() => void call('/api/cmd/headlight', { level: headlight })}
-          onKeyUp={() => void call('/api/cmd/headlight', { level: headlight })}
+          onChange={(e) => {
+            const value = Number(e.target.value)
+            setHeadlight(value)
+            if (debounceRef.current !== null) window.clearTimeout(debounceRef.current)
+            debounceRef.current = window.setTimeout(
+              () => void call('/api/cmd/headlight', { level: value }), 250)
+          }}
         />
       </div>
 

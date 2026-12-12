@@ -8,11 +8,15 @@ interface ScanFrame {
 
 const SIZE = 360
 const CENTER = SIZE / 2
+const PAD = 16
 
 export default function LidarView() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [hz, setHz] = useState<number>(0)
   const [age, setAge] = useState<number | null>(null)
+  const [range, setRange] = useState(6)          // метров в радиусе экрана
+  const rangeRef = useRef(range)
+  rangeRef.current = range
 
   useEffect(() => {
     let alive = true
@@ -24,7 +28,7 @@ export default function LidarView() {
         if (!res.ok) throw new Error(String(res.status))
         const scan = (await res.json()) as ScanFrame
         if (!alive) return
-        draw(canvasRef.current, scan)
+        draw(canvasRef.current, scan, rangeRef.current)
         setAge(0)
       } catch {
         // молча ждём следующего кадра
@@ -62,42 +66,63 @@ export default function LidarView() {
         </span>
       </div>
       <canvas ref={canvasRef} width={SIZE} height={SIZE} />
+      <div className="joint" style={{ marginTop: 10 }}>
+        <div className="joint-head">
+          <span>Обзор</span>
+          <span className="joint-value">{range} м</span>
+        </div>
+        <input
+          type="range"
+          min={2}
+          max={15}
+          step={1}
+          value={range}
+          onChange={(e) => setRange(Number(e.target.value))}
+        />
+      </div>
     </div>
   )
 }
 
-function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame) {
+function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame, range: number) {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
   ctx.clearRect(0, 0, SIZE, SIZE)
 
-  // цвета берём из CSS-переменных, чтобы canvas следовал теме
   const vars = getComputedStyle(document.documentElement)
-  const colorGrid = vars.getPropertyValue('--grid').trim() || '#232b35'
-  const colorScan = vars.getPropertyValue('--scan').trim() || '#4fc3f7'
-  const colorRobot = vars.getPropertyValue('--ok').trim() || '#3fb950'
+  const colorGrid = vars.getPropertyValue('--grid').trim() || '#d9e4f2'
+  const colorScan = vars.getPropertyValue('--scan').trim() || '#0271ff'
+  const colorRobot = vars.getPropertyValue('--green').trim() || '#15803d'
+  const colorMuted = vars.getPropertyValue('--muted').trim() || '#5b7184'
 
-  // адаптивный масштаб: вписываем самый дальний видимый объект
-  const valid = scan.ranges.filter((v): v is number => v !== null && v > 0.1 && v < 20)
-  const maxRange = Math.min(20, Math.max(2, Math.ceil(Math.max(1, ...valid))))
-  const scale = (CENTER - 12) / maxRange
+  const scale = (CENTER - PAD) / range
 
-  // сетка дальности
+  // сетка дальности + подписи
+  const step = range <= 4 ? 1 : range <= 8 ? 2 : 5
   ctx.strokeStyle = colorGrid
   ctx.lineWidth = 1
-  const ringStep = maxRange <= 4 ? 1 : maxRange <= 10 ? 2 : 5
-  for (let r = ringStep; r <= maxRange; r += ringStep) {
+  ctx.font = '10px system-ui, sans-serif'
+  ctx.fillStyle = colorMuted
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+
+  for (let r = step; r <= range; r += step) {
+    const radius = r * scale
     ctx.beginPath()
-    ctx.arc(CENTER, CENTER, r * scale, 0, Math.PI * 2)
+    ctx.arc(CENTER, CENTER, radius, 0, Math.PI * 2)
     ctx.stroke()
+    // подпись у вертикальной оси, чуть выше кольца
+    ctx.fillText(`${r} м`, CENTER + 4, CENTER - radius + 7)
   }
+
+  // оси
   ctx.beginPath()
-  ctx.moveTo(CENTER, 0)
-  ctx.lineTo(CENTER, SIZE)
-  ctx.moveTo(0, CENTER)
-  ctx.lineTo(SIZE, CENTER)
+  ctx.moveTo(CENTER, PAD - 4)
+  ctx.lineTo(CENTER, SIZE - PAD + 4)
+  ctx.moveTo(PAD - 4, CENTER)
+  ctx.lineTo(SIZE - PAD + 4, CENTER)
   ctx.stroke()
 
   // точки скана
@@ -105,7 +130,7 @@ function draw(canvas: HTMLCanvasElement | null, scan: ScanFrame) {
   const { angle_min, angle_increment, ranges } = scan
   for (let i = 0; i < ranges.length; i += 1) {
     const distance = ranges[i]
-    if (distance === null || distance <= 0 || distance > maxRange) continue
+    if (distance === null || distance <= 0 || distance > range) continue
     const angle = angle_min + i * angle_increment
     const x = CENTER + Math.cos(angle) * distance * scale
     const y = CENTER - Math.sin(angle) * distance * scale

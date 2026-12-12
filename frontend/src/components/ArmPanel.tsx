@@ -17,6 +17,7 @@ export default function ArmPanel() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const poseRef = useRef(pose)
+  const debounceRef = useRef<Record<number, number>>({})
   poseRef.current = pose
 
   const loadActual = useCallback(async () => {
@@ -62,6 +63,14 @@ export default function ArmPanel() {
     void send([{ id, angle: poseRef.current[id], run_time: 800 }])
   }
 
+  // отправляем через 250 мс после последнего движения ползунка
+  function scheduleJoint(id: number, value: number) {
+    setPose((p) => ({ ...p, [id]: value }))
+    const timers = debounceRef.current
+    if (timers[id]) window.clearTimeout(timers[id])
+    timers[id] = window.setTimeout(() => applyJoint(id), 250)
+  }
+
   function home() {
     void send([
       { id: 7, angle: 180, run_time: 900 },
@@ -101,9 +110,7 @@ export default function ArmPanel() {
             max={joint.max}
             step={1}
             value={pose[joint.id]}
-            onChange={(e) => setPose((p) => ({ ...p, [joint.id]: Number(e.target.value) }))}
-            onPointerUp={() => applyJoint(joint.id)}
-            onKeyUp={() => applyJoint(joint.id)}
+            onChange={(e) => scheduleJoint(joint.id, Number(e.target.value))}
           />
         </div>
       ))}
