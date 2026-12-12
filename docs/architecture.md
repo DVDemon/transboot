@@ -457,6 +457,16 @@ transbot-backend.service   # uvicorn app.main:app --host 0.0.0.0 --port 8000
 | **M6** | Триггеры + сценарии + редактор в UI | 3–4 дн |
 | **→ Фаза 2** | итого | **~6–7 дн** |
 
+### Статус на 12.12.2026
+
+| Веха | Статус | Что сделано |
+|---|---|---|
+| **M0** | ✅ выполнена | Node 16 (`/opt/node16`), каркас репозитория + git, `transbot_extra` (TF лидара/камеры, watchdog команд), rosbridge на localhost + iptables, backend на rosbridge с переподключением, SPA раздаётся backend’ом, 4 systemd-юнита. Журнал — [../ops/m0-setup.md](../ops/m0-setup.md) |
+| M1 | ⏳ следующая | Dashboard: MJPEG-прокси, canvas-лидар, телеметрия по WS |
+| M2–M6 | ⏳ | по плану выше |
+
+Текущие адреса: SPA и API — `http://<ip-робота>:8000`, rosbridge — `127.0.0.1:9090` (снаружи закрыт).
+
 ---
 
 ## 14. Риски
