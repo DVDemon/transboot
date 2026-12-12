@@ -247,7 +247,8 @@ pan физически подключён к каналу **2**, канал `id 
 | POST | `/api/cmd/vel` | `{linear: -0.4..0.4, angular: -2..2, ttl_ms: 100..1000}` | `{accepted: true}` |
 | POST | `/api/cmd/stop` | — | `{stopped: true}` |
 | POST | `/api/cmd/arm` | `{joints:[{id:7, angle:120, run_time:800}]}` | `{accepted, applied:[...]}` |
-| GET | `/api/arm/state` | — | `{joints:[{id, angle}]}` |
+| GET | `/api/arm` | — | `{joints:[{id, angle}], cached: true}` — кэш, без вызова ROS-сервиса |
+| POST | `/api/arm/read` | — | `{joints:[{id, angle}], cached: false}` — живое чтение `/CurrentAngle` |
 | POST | `/api/cmd/gimbal` | `{tilt: 0..140}` | `409` — канал tilt (id 1) не подключён |
 | GET | `/api/camera/pan` | — | `{offset, angle, center, min, max}` |
 | POST | `/api/camera/pan` | `{offset: -45..45}` (0 = «прямо», минус = влево) | `{offset, angle, center, min, max}` |

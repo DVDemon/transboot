@@ -92,8 +92,11 @@ class AccessoriesController(object):
         }
 
     def _publish_gimbal(self, servo_id, angle):
+        # latch: драйвер, переподключившийся к rosbridge после рестарта backend,
+        # сразу получит последнюю команду поворота
         self._client.publish(GIMBAL_TOPIC, GIMBAL_TOPIC_TYPE,
-                             {'id': servo_id, 'angle': int(round(angle))})
+                             {'id': servo_id, 'angle': int(round(angle))},
+                             latch=True)
 
     # ------------------------------------------------------------ лента
 

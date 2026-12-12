@@ -28,7 +28,7 @@ class RosClient(object):
         self._ros = None
         self._subs = []          # [(topic, msg_type, callback)]
         self._active = []        # активные Topic-объекты
-        self._publishers = {}    # (topic, msg_type) -> Topic
+        self._publishers = {}    # (topic, msg_type, latch) -> Topic
         self._services = {}      # (name, srv_type) -> Service
         self._started = False
         self._ready_count = 0
@@ -86,15 +86,21 @@ class RosClient(object):
         if ready:
             self._subscribe_one(topic, msg_type, callback)
 
-    def publish(self, topic, msg_type, data):
-        """Публикация. RuntimeError, если моста нет — вызывающий решает, что делать."""
+    def publish(self, topic, msg_type, data, latch=False):
+        """Публикация. RuntimeError, если моста нет — вызывающий решает, что делать.
+
+        latch=True держит последнее сообщение на стороне rosbridge: подписчик,
+        подключившийся позже (например, драйвер после перезапуска backend),
+        сразу получит последнюю команду.
+        """
+        key = (topic, msg_type, bool(latch))
         with self._lock:
             if not self.connected:
                 raise RuntimeError("rosbridge недоступен")
-            pub = self._publishers.get((topic, msg_type))
+            pub = self._publishers.get(key)
             if pub is None:
-                pub = Topic(self._ros, topic, msg_type)
-                self._publishers[(topic, msg_type)] = pub
+                pub = Topic(self._ros, topic, msg_type, latch=bool(latch))
+                self._publishers[key] = pub
         pub.publish(Message(data))
 
     def call(self, name, srv_type, request, timeout=3.0):

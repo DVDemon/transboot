@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import ArmScheme from './ArmScheme'
 
 interface Joint {
@@ -17,41 +17,31 @@ export default function ArmPanel() {
   const [actual, setActual] = useState<Joint[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(false)
   const poseRef = useRef(pose)
   const debounceRef = useRef<Record<number, number>>({})
-  const syncedRef = useRef(false)   // ползунки инициализируются фактической позой
   poseRef.current = pose
 
-  const loadActual = useCallback(async () => {
+  // Фактические углы читаются только по кнопке: постоянный опрос
+  // /CurrentAngle через rosbridge блокирует очередь команд, из-за чего
+  // перестаёт работать в том числе поворот камеры.
+  const readActual = useCallback(async () => {
+    setReading(true)
     try {
-      const res = await fetch('/api/arm')
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
-      const joints = (data.joints ?? []) as Joint[]
-      setActual(joints)
-      setError(null)
-      // первый ответ — подставляем в ползунки реальную позу руки,
-      // чтобы UI не показывал цель, которой на железе нет
-      if (!syncedRef.current && joints.length) {
-        syncedRef.current = true
-        setPose((prev) => {
-          const next = { ...prev }
-          joints.forEach((j) => {
-            if (typeof j.angle === 'number') next[j.id] = Math.round(j.angle)
-          })
-          return next
-        })
+      const res = await fetch('/api/arm/read', { method: 'POST' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body.detail ?? `HTTP ${res.status}`)
       }
+      const data = await res.json()
+      setActual((data.joints ?? []) as Joint[])
+      setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setReading(false)
     }
   }, [])
-
-  useEffect(() => {
-    void loadActual()
-    const timer = window.setInterval(() => void loadActual(), 1000)
-    return () => window.clearInterval(timer)
-  }, [loadActual])
 
   async function send(joints: { id: number; angle: number; run_time?: number }[]) {
     setBusy(true)
@@ -66,7 +56,6 @@ export default function ArmPanel() {
         throw new Error(body.detail ?? `HTTP ${res.status}`)
       }
       setError(null)
-      window.setTimeout(() => void loadActual(), 400)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -103,7 +92,7 @@ export default function ArmPanel() {
     <div className="panel">
       <div className="stream-head">
         <span>Роборука</span>
-        <span className="tag">{busy ? 'команда…' : 'готова'}</span>
+        <span className="tag">{busy ? 'команда…' : reading ? 'чтение…' : 'готова'}</span>
       </div>
 
       <ArmScheme target={pose} actual={actualById} />
@@ -132,9 +121,15 @@ export default function ArmPanel() {
         </div>
       ))}
 
+      <button className="btn" onClick={() => void readActual()} disabled={reading}>
+        {reading ? 'чтение углов…' : 'Прочитать фактические углы'}
+      </button>
       <button className="btn" onClick={home}>
         В домашнюю позу
       </button>
+      <div className="stream-hint">
+        Фактические углы — по кнопке: постоянный опрос блокирует канал поворота камеры.
+      </div>
 
       {error && <div className="stream-error">{error}</div>}
     </div>

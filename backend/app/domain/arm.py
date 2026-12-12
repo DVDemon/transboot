@@ -45,6 +45,7 @@ class ArmController(object):
         # после таймаута /CurrentAngle не дёргаем сервис несколько секунд:
         # иначе опрос UI (раз в секунду) наслаивает запросы и забивает rosbridge
         self._fail_until = 0.0
+        self._last = []
 
     def validate(self, joint):
         joint_id = int(joint.get('id', 0))
@@ -93,4 +94,9 @@ class ArmController(object):
                 'angle': round(float(joint.get('angle', 0)), 1),
             })
         result.sort(key=lambda item: item['id'])
+        self._last = result
         return result
+
+    def read_cached(self):
+        """Последние успешно прочитанные углы — без обращения к ROS."""
+        return list(self._last)

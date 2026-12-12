@@ -121,11 +121,21 @@ def cmd_stop(_=Depends(deps.require_token)):
 
 # ---------------------------------------------------------------- рука
 
+ARM_LIMITS = {"7": [0, 225], "8": [30, 270], "9": [30, 180]}
+
+
 @router.get("/arm")
 def arm_state(_=Depends(deps.require_token)):
+    """Кэш последних углов. ROS-сервис не вызывается: опрос /CurrentAngle
+    через rosbridge блокирует очередь команд (включая поворот камеры)."""
+    return {"joints": deps.arm.read_cached(), "limits": ARM_LIMITS, "cached": True}
+
+
+@router.post("/arm/read")
+def arm_read(_=Depends(deps.require_token)):
+    """Один явный вызов /CurrentAngle — по кнопке в UI."""
     try:
-        return {"joints": deps.arm.read(), "limits": {
-            "7": [0, 225], "8": [30, 270], "9": [30, 180]}}
+        return {"joints": deps.arm.read(), "limits": ARM_LIMITS, "cached": False}
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
