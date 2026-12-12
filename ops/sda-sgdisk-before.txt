@@ -1,0 +1,37 @@
+Caution: invalid backup GPT header, but valid main header; regenerating
+backup header from main header.
+
+Warning! Main and backup partition tables differ! Use the 'c' and 'e' options
+on the recovery & transformation menu to examine the two tables.
+
+Warning! One or more CRCs don't match. You should repair the disk!
+
+****************************************************************************
+Caution: Found protective or hybrid MBR and corrupt GPT. Using GPT, but disk
+verification and recovery are STRONGLY recommended.
+****************************************************************************
+Disk /dev/sda: 250626566 sectors, 119.5 GiB
+Model: Flash Drive FIT 
+Sector size (logical/physical): 512/512 bytes
+Disk identifier (GUID): B46AF1DF-7EC2-4077-A8BD-6D3DC608492E
+Partition table holds up to 128 entries
+Main partition table begins at sector 2 and ends at sector 33
+First usable sector is 34, last usable sector is 60088286
+Partitions will be aligned on 2048-sector boundaries
+Total free space is 8491325 sectors (4.0 GiB)
+
+Number  Start (sector)    End (sector)  Size       Code  Name
+   1           28672        51617791   24.6 GiB    8300  APP
+   2            2048            2303   128.0 KiB   8300  TBC
+   3            4096            4991   448.0 KiB   8300  RP1
+   4            6144            7295   576.0 KiB   8300  EBT
+   5            8192            8319   64.0 KiB    8300  WB0
+   6           10240           10623   192.0 KiB   8300  BPF
+   7           12288           13055   384.0 KiB   8300  BPF-DTB
+   8           14336           14463   64.0 KiB    8300  FX
+   9           16384           17279   448.0 KiB   8300  TOS
+  10           18432           19327   448.0 KiB   8300  DTB
+  11           20480           22015   768.0 KiB   8300  LNX
+  12           22528           22655   64.0 KiB    8300  EKS
+  13           24576           24959   192.0 KiB   8300  BMP
+  14           26624           26879   128.0 KiB   8300  RP4

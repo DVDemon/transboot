@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Node
+node_modules/
+dist/
+
+# ROS
+ros/ws/build/
+ros/ws/devel/
+ros/ws/install/
+*.log
+
+# OS
+.DS_Store
+ros/ws/src/CMakeLists.txt

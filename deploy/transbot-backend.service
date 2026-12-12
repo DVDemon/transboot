@@ -1,0 +1,19 @@
+[Unit]
+Description=Transbot backend (FastAPI over rosbridge)
+After=network-online.target rosbridge.service
+Wants=network-online.target rosbridge.service
+
+[Service]
+Type=simple
+User=jetson
+Group=jetson
+WorkingDirectory=/home/jetson/src/backend
+EnvironmentFile=-/etc/transbot/backend.env
+ExecStart=/bin/bash /home/jetson/src/deploy/run-backend.sh
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=Transbot: restrict rosbridge (9090) to localhost
+After=network-online.target
+Before=rosbridge.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'iptables -C INPUT -p tcp --dport 9090 ! -i lo -j DROP 2>/dev/null || iptables -A INPUT -p tcp --dport 9090 ! -i lo -j DROP'
+
+[Install]
+WantedBy=multi-user.target

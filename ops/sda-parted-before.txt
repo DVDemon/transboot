@@ -1,0 +1,24 @@
+Error: The backup GPT table is corrupt, but the primary appears OK, so that will be used.
+Warning: Not all of the space available to /dev/sda appears to be used, you can fix the GPT to use all of the space (an extra 190538246 blocks) or continue with the current setting? 
+Model: Samsung Flash Drive FIT (scsi)
+Disk /dev/sda: 250626566s
+Sector size (logical/physical): 512B/512B
+Partition Table: gpt
+Disk Flags: 
+
+Number  Start   End        Size       File system  Name     Flags
+ 2      2048s   2303s      256s                    TBC
+ 3      4096s   4991s      896s                    RP1
+ 4      6144s   7295s      1152s                   EBT
+ 5      8192s   8319s      128s                    WB0
+ 6      10240s  10623s     384s                    BPF
+ 7      12288s  13055s     768s                    BPF-DTB
+ 8      14336s  14463s     128s                    FX
+ 9      16384s  17279s     896s                    TOS
+10      18432s  19327s     896s                    DTB
+11      20480s  22015s     1536s                   LNX
+12      22528s  22655s     128s                    EKS
+13      24576s  24959s     384s                    BMP
+14      26624s  26879s     256s                    RP4
+ 1      28672s  51617791s  51589120s  ext4         APP
+

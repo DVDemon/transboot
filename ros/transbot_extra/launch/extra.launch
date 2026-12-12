@@ -1,0 +1,29 @@
+<launch>
+  <!--
+    Дополнительный слой поверх штатного стека Transbot:
+    закрывает пробелы, найденные при обследовании платформы.
+  -->
+
+  <arg name="out_topic" default="/cmd_vel"
+       doc="куда публиковать команды; для тестов без движения робота — /cmd_vel_test"/>
+  <arg name="timeout" default="0.3"/>
+  <arg name="rate" default="10.0"/>
+
+  <!-- 1. Лидар и камера в дереве TF.
+       Штатный rplidarNode публикует /scan с frame_id=laser,
+       но трансформа base_link -> laser в bringup.launch отсутствует,
+       поэтому сканы нельзя перевести в систему робота.
+       Смещение взято из astra_bringup.launch (то же, что для камеры). -->
+  <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser"
+        args="0.0484 0 0.10403 0 0 0 base_link laser 30"/>
+  <node pkg="tf" type="static_transform_publisher" name="base_link_to_camera"
+        args="0.0484 0 0.10403 0 0 0 base_link camera_link 30"/>
+
+  <!-- 2. Watchdog команд движения: /cmd_vel_web -> /cmd_vel с автостопом. -->
+  <node pkg="transbot_extra" type="cmd_vel_watchdog.py" name="cmd_vel_watchdog" output="screen">
+    <param name="in_topic" value="/cmd_vel_web"/>
+    <param name="out_topic" value="$(arg out_topic)"/>
+    <param name="timeout" value="$(arg timeout)"/>
+    <param name="rate" value="$(arg rate)"/>
+  </node>
+</launch>

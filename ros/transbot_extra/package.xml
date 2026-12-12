@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>transbot_extra</name>
+  <version>0.1.0</version>
+  <description>
+    Дополнительные узлы Transbot: привязка лидара и камеры в TF,
+    watchdog команд движения. То, чего нет в штатном стеке Yahboom.
+  </description>
+  <maintainer email="jetson@transbot.local">Transbot project</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>rospy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
+
+  <export/>
+</package>
